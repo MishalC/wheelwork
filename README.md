@@ -2,6 +2,8 @@
 
 A Three.js pottery wheel for laptops. Start with a centered lump, open it and draw up the walls.
 
+Play it at https://mishalc.github.io/wheelwork/ in desktop Chrome or Edge.
+
 ## Run on Windows 11 or macOS
 
 If you have the standalone build, open `Wheelwork.html` directly in Chrome or Edge. No server, sign-in or installation is needed. Click the game and press a controller button. Use the development version below if the browser restricts controller permissions for local files.
@@ -87,6 +89,18 @@ Run `npm run standalone` to create the self-contained `dist/Wheelwork.html` with
 
 Optional Blender environment: export the surroundings as `public/studio.glb` (Blender Z up, wheel center at origin, wheel radius 1.78 units). Load `/?studio`. The clay is generated at runtime.
 
-## Private live version
+## Publishing
 
-The private Site uses the standalone build plus a version marker. From this Cloud workspace, run `npm run stage-live` to run tests and regenerate the two deployment files in the existing Sites checkout. Publish the resulting revision with Sites. A visible tab checks for new releases every 30 seconds and when you return to it. It waits for a pause in input with dialogs closed and the wire put away, then transfers the current form, material, paint, weight, moisture, lean, wheel speed, tool, camera and undo stack through tab session storage. This transfer is specific to live updates. A manual reload or closing the tab can discard an unsaved piece. Reconnect direct controller feedback after a reload.
+GitHub Pages serves the game from the `gh-pages` branch. To publish, you need write access to this repository.
+
+1. Commit your change and push it to `main`.
+2. Run `npm run release -- --dry-run` to run the tests, build the game and see which version would go out.
+3. Run `npm run release` to publish. It finishes when the live site serves the new version, usually within a few minutes.
+
+The script stops if you have uncommitted changes, if your copy differs from `main` on GitHub, or if a test fails. To go back to an earlier version, revert the change on `main` and publish again.
+
+If Pages is ever turned off, open the repository's Settings, choose Pages, and deploy from the `gh-pages` branch and the root folder.
+
+### Updates in open tabs
+
+A visible tab checks for new releases every 30 seconds and when you return to it. It waits for a pause in input with dialogs closed and the wire put away, then transfers the current form, material, paint, weight, moisture, lean, wheel speed, tool, camera and undo stack through tab session storage. This transfer is specific to live updates. A manual reload or closing the tab can discard an unsaved piece. Reconnect direct controller feedback after a reload. Offline and development copies never check for updates.

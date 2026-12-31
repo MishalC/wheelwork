@@ -1,7 +1,10 @@
 # Wheelwork release workflow
 
-The owner wants each completed game change to reach the existing private Wheelwork Site. Preserve its owner-only access. Unless the owner requests a local change, finish game edits by publishing and verifying the same Site through the Sites skill.
+The game is public at https://mishalc.github.io/wheelwork/. GitHub Pages serves it from the `gh-pages` branch. The source is on `main`. This replaces the earlier private Site, so do not publish there.
 
-- The editable Three.js source is in this directory. Use the existing deployment checkout at /workspace/sites/wheelwork and its .openai/hosting.json project ID. Confirm the remote source is current and refresh the short-lived Sites write credential for each release.
-- Run `npm run stage-live` here to test, build and stage dist/index.html and dist/version.json in the deployment checkout. Keep those two files together so open tabs can detect the new version. Never store tokens.
-- Commit and push the prepared Site revision through the Sites workflow. If automatic publication on push is unconfirmed, save and deploy the private version using its verified commit and archive. Check the final deployment status and URL before reporting the live update. Keep the main local game's Git history separate from the Site repository.
+- Ask the owner before each release. Finishing a change does not include publishing it.
+- Commit the change and push it to `main` first. The release script refuses uncommitted work and any copy that differs from `main` on GitHub.
+- Run `npm run release`. It runs the tests, builds the single-file game, stamps `index.html` and `version.json` with the same version, pushes them to `gh-pages`, and waits until the live site serves that version. Report the release as live only after it prints "Live at".
+- Run `npm run release -- --dry-run` to do everything except push.
+- Do not edit `gh-pages` by hand or force-push it. Each release replaces every file on that branch. To add a file to the site, add it to `files` in `release.js`.
+- The repository is public. Never commit tokens or private details.

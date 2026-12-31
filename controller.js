@@ -63,7 +63,7 @@ export function feedback(ui, getPad) {
         return
       }
       if (!hid) {
-        status.textContent = 'Open the private game link directly in desktop Chrome or Edge for controller access.'
+        status.textContent = 'Open the game in its own tab in desktop Chrome or Edge for controller access.'
         return
       }
       const [device] = await hid.requestDevice({ filters: [{ vendorId: 0x054c, productId: 0x0ce6 }] })

@@ -7,7 +7,7 @@
     "build": "vite build",
     "test": "node --test",
     "standalone": "vite build && node standalone.js",
-    "stage-live": "npm test && npm run standalone && node stage-live.js"
+    "release": "node release.js"
   },
   "keywords": [],
   "author": "",
