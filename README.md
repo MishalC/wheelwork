@@ -1,8 +1,20 @@
 # Wheelwork
 
-A Three.js pottery wheel for laptops. Center a wobbling lump, open it and draw up the walls.
+A Three.js pottery wheel for laptops and iPad. Center a wobbling lump, open it and draw up the walls.
 
-Play it at https://mishalc.github.io/wheelwork/ in desktop Chrome or Edge.
+Play it at https://mishalc.github.io/wheelwork/ in desktop Chrome or Edge, or in Safari on iPad.
+
+## Play by touch on iPad
+
+Open [Wheelwork with touch controls](https://mishalc.github.io/wheelwork/?touch=1). The regular link also detects touchscreens. **Controls → Touch layout** lets you change the layout. Rotate the iPad to use either orientation.
+
+1. Choose a form and weight. Hold the wobbling lump until centered. Lift your finger and hold again to open it.
+2. Drag upward from the base to pull up the wall, inward to narrow it or outward to widen it. For separate hands, rest your thumbs on the inside and outside pads. Slide inward to add pressure and outward to ease off. Move each thumb vertically to change its height. Release pressure when a guide turns red. Finger input uses visual warnings.
+3. Adjust the wheel and camera with the sliders. Tap Wet hands when the clay drags. Stop the wheel to draw a unique mark with the brush, rib or carving tool. Tap Outside to work on the inner wall. The pressure slider and secondary action change the stroke.
+4. Tap Cut & save. Lock the wire in the green zone and drag down to pull it through. Choose Flip & trim, hold the pot to center again, then trace the foot. You can also position the loop with the sliders and hold the carve button.
+5. Save to the shelf in this browser. Choose Glaze & fire, a glaze and Dip pot. Drag the piece down into the bath and back up. Load the kiln and follow the highlighted action. Hold Heat or Vent and slide up for more power or down for less. Release to let it cool.
+
+Saved pieces stay in this browser on this device. They do not sync between a laptop and an iPad.
 
 ## Run on Windows 11 or macOS
 
@@ -14,7 +26,7 @@ Install Node.js 22.12 or newer. In the project folder run `npm ci` and then `npm
 
 ## Throw a pot
 
-| Action | DualSense | Keyboard |
+| Action | PlayStation controller | Keyboard |
 | --- | --- | --- |
 | Center a spinning lump | Match L2 and R2 pressure | Hold A + D |
 | Press into the center until a well opens | Hold R2 | Hold D |
@@ -92,6 +104,8 @@ Press Square to load the kiln. Follow the highlighted step and action. During Dr
 The game uses a simplified single firing. Each ring heats and cools according to the thickness at its deepest cut. Moisture, uneven heating, carved grooves, lean, stretching and glaze thickness contribute to stress. If peak stress reaches the failure threshold, a visible crack appears at the weakest band. The result shows the cause and the height above the original foot. Firing uses a fixed 10% linear shrinkage. Glaze color affects appearance, while coat count and dip depth affect firing. Temperatures and times are gameplay parameters.
 
 ## Controller feedback
+
+A PS4 DualShock 4 uses the same sticks, analog triggers and face buttons when the browser reports a standard gamepad. Use Share for Create. Connect via USB or Bluetooth, focus the game and press a button. Rumble depends on the browser and connection. Try **Controls → Test rumble**. DualShock 4 has no adaptive triggers. Direct USB and Bluetooth feedback in this game is specific to DualSense.
 
 Controls includes independent wheel and clay intensity sliders and a test pulse. Set both sliders to zero to mute game rumble. A gentle vibration follows the spinning wheel. With contact, the two motors also vary with pressure, thickness, wetness and tool. Feedback stops on loss of focus or when the dialog opens. The FPS meter counts rendered frames using real elapsed time.
 

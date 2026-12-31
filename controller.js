@@ -5,6 +5,13 @@ export function analog(value, deadzone = .055) {
   return Math.sign(value) * Math.max(0, Math.abs(value) - deadzone) / (1 - deadzone)
 }
 
+export function controllerName(pad) {
+  if (!pad) return 'Mouse & keyboard'
+  if (/dualsense|054c.*0(?:ce6|df2)/i.test(pad.id)) return 'DualSense'
+  if (/dualshock\s*4|054c.*(?:05c4|09cc|0ba0)/i.test(pad.id)) return 'DualShock 4'
+  return 'Gamepad'
+}
+
 export function controls(pad, keys) {
   const button = i => pad?.buttons[i]?.value ?? 0
   const up = Number(keys.has('KeyW')) - Number(keys.has('KeyS'))
@@ -137,7 +144,7 @@ export function feedback(ui, getPad) {
     const canPlay = !!motor?.playEffect
     const message = time < testUntil ? 'Testing…' : direct ? direct.connection + ' rumble' :
       !pad ? 'Press a controller button to connect.' :
-      !canPlay || rumble.failed ? 'Connect your DualSense below.' : 'Browser rumble available'
+      !canPlay || rumble.failed ? (controllerName(pad)==='DualShock 4' ? 'PS4 rumble unavailable in this browser.' : 'Connect your DualSense below.') : 'Browser rumble available'
     if (ui.rumbleStatus.textContent !== message) ui.rumbleStatus.textContent = message
     ui.testRumble.disabled = ui.testLeft.disabled = ui.testRight.disabled = !canPlay
     if (time < testUntil && canPlay) return

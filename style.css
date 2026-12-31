@@ -275,10 +275,10 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 #cutPanel [hidden], #trimPanel [hidden] { display:none }
 
 .twoHandSetting { display:flex; align-items:center; justify-content:space-between; cursor:pointer }
-#twoHands { appearance:none; cursor:pointer; width:44px; height:25px; padding:3px; border-radius:20px; background:#907d70 }
-#twoHands:checked { background:#42735f }
-#twoHands::before { content:''; display:block; width:19px; height:19px; background:#fffaf2; border-radius:50% }
-#twoHands:checked::before { transform:translateX(19px) }
+:is(#twoHands,#touchMode) { appearance:none; cursor:pointer; width:44px; height:25px; padding:3px; border-radius:20px; background:#907d70 }
+:is(#twoHands,#touchMode):checked { background:#42735f }
+:is(#twoHands,#touchMode)::before { content:''; display:block; width:19px; height:19px; background:#fffaf2; border-radius:50% }
+:is(#twoHands,#touchMode):checked::before { transform:translateX(19px) }
 .force output { font-variant-numeric:tabular-nums; white-space:nowrap; min-width:52px; text-align:right }
 .force output.thin { color:#aa321b; font-weight:bold }
 .force:has(#leftGauge:not([hidden])) i { background:#3778ad }
@@ -373,4 +373,152 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
   .choosing #bath { width:min(38%,23vh) }
   #kiln.choosing { padding:16px 20px }
   .choosing #recipes { gap:7px; margin:7px 0 }
+}
+
+/* Touch studio. Keep the wheel free between the two thumb areas. */
+.touchOnly { display:none }
+.tablet {
+  --gutter:max(2.6vw,env(safe-area-inset-left),env(safe-area-inset-right));
+  --top:max(10px,env(safe-area-inset-top));
+  --bottom:max(12px,env(safe-area-inset-bottom));
+  --rail:clamp(180px,21vw,250px);
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; overscroll-behavior:none;
+}
+.tablet input[type=text], .tablet #pieceName { -webkit-user-select:text; user-select:text }
+.tablet header,.tablet footer { left:var(--gutter); right:var(--gutter); gap:8px; flex-wrap:nowrap }
+.tablet header { top:var(--top); padding-bottom:9px }
+.tablet footer { bottom:var(--bottom); padding-top:10px; justify-content:flex-end; pointer-events:none }
+.tablet .history { flex-direction:row; pointer-events:auto; gap:7px }
+.tablet :is(.bindings,.history span,#info,#speedKeys,#powerKey,#saveKey,#lumpKey,.padKey,#kilnPad,#shelfPad) { display:none }
+.tablet .device { gap:10px }
+.tablet header b { font-size:clamp(21px,2.5vw,33px) }
+.tablet header b svg { display:inline-block; width:32px; margin-right:7px }
+.tablet :is(.mass,.forms) { margin-left:4px; white-space:nowrap; font-size:0 }
+.tablet :is(button,select,input[type=range]) { touch-action:manipulation; min-height:44px; font-size:15px }
+.tablet :is(button,select) { padding:8px 13px }
+.tablet select { margin:0; font-size:16px }
+.tablet input[type=range] { margin:0; touch-action:none }
+.tablet main aside,.tablet main section { top:calc(var(--top) + 73px); transform:none; width:var(--rail); max-width:none }
+.tablet main aside { left:var(--gutter) }
+.tablet main section { right:var(--gutter) }
+.tablet #title { font-size:clamp(24px,2.6vw,34px); margin:7px 0 }
+.tablet #hint { min-height:0; font-size:15px; line-height:1.4 }
+.tablet .palette,.tablet .clay-state,.tablet #surface:not([hidden]) { margin:12px 0 0; position:static }
+.tablet .clay-state { width:auto; gap:5px 10px }
+.tablet #colors { margin:5px 0; gap:0; flex-wrap:wrap }
+.tablet #colors button { width:44px; height:44px; padding:0; border-width:5px }
+.tablet #colors [aria-pressed=true] { outline-offset:-3px }
+.tablet #tools {
+  position:fixed; left:var(--gutter); bottom:var(--bottom); margin:0;
+  gap:2px; display:flex; padding:3px; border-radius:28px; background:#e6d8c5
+}
+.tablet #tools button { min-width:60px; font-size:15px; padding:7px 13px }
+.tablet #wet { position:fixed; top:auto; bottom:calc(var(--bottom) + 3px); left:50%; transform:translateX(-50%); margin:0; white-space:nowrap }
+.tablet #wet svg { display:block }
+.tablet .measurement { margin:1px 0 10px; font-size:16px }
+.tablet :is(#height,#value) { font-size:clamp(28px,3vw,40px) }
+.tablet .force { margin:9px 0 }
+.tablet .speed,.tablet .camera { margin-top:14px }
+.tablet .transport { margin:0 }
+.tablet #power { min-width:95px; justify-content:center }
+.tablet .force div,.tablet .force i { height:9px }
+.tablet #touchTools:not([hidden]), .tablet #thumbPads:not([hidden]), .tablet #trimTouch:not([hidden]),.tablet #touchGuide { display:block }
+.tablet #altTool { margin:6px 0 }
+.tablet #altTool[aria-pressed=true] { background:#315f59; color:white }
+.tablet #touchTools label,.tablet #trimTouch label { font-size:13px; font-weight:600 }
+.tablet #touchTools input { display:block }
+.tablet #thumbPads .thumb {
+  position:fixed; bottom:calc(var(--bottom) + 78px); width:var(--rail); height:clamp(122px,21vh,194px);
+  touch-action:none; border:1px solid var(--edge); border-radius:36px;
+  background:radial-gradient(ellipse at center,var(--tint),#fffcf478); color:var(--ink);
+  display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:12px; font-size:13px;
+}
+#insidePad { left:var(--gutter); --tint:#b6d5e2a3; --ink:#285571; --edge:#6397ad82 }
+#outsidePad { right:var(--gutter); --tint:#edc989bb; --ink:#804521; --edge:#c7854080 }
+.thumb span { font-size:11px; letter-spacing:1.6px; text-transform:uppercase; font-weight:700 }
+.thumb i {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); border-radius:50%; width:52px; height:52px;
+  display:grid; place-items:center; background:#fffaf2a6; border:1px solid var(--edge); box-shadow:0 3px 7px #4a311f12
+}
+.thumb i::before { content:'↕'; font:24px system-ui }
+.thumb.down i { transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))); color:white; background:var(--ink) }
+.thumb.thin { --ink:#aa321b!important; --tint:#e8907099!important }
+.tablet .touchOnly[hidden] { display:none }
+.tablet #touchGuide { border-bottom:1px solid #67432430 }
+.tablet dialog { max-height:calc(100dvh - 32px); overscroll-behavior:contain; -webkit-overflow-scrolling:touch }
+.tablet dialog form[method=dialog] button { min-width:44px; justify-content:center }
+.tablet #pieces .actions button { font-size:14px; padding:7px 11px }
+.tablet #bath.dipping,.tablet #manual button,.tablet #pullWire,.tablet #holdLoop { touch-action:none }
+.tablet #manual button.suggested { background:#315f59; color:#fff }
+.tablet #cutPanel,.tablet #trimPanel { max-width:var(--rail); left:var(--gutter) }
+.tablet #trimStats { right:var(--gutter); width:17vw }
+.tablet #trimPanel h1 { margin:5px 0; font-size:26px }
+.tablet #trimPanel p { min-height:0; margin:8px 0; line-height:1.35 }
+.tablet #trimPanel button { margin-top:5px }
+.tablet #trimPanel .radius span { display:inline }
+.tablet #trimPanel .radius:has([hidden]) { display:none }
+.tablet #trimPanel .radius,.tablet #trimTouch label { display:flex; font-size:13px; font-weight:600; gap:5px; align-items:center; justify-content:space-between }
+.tablet #trimPanel .radius input,.tablet #trimTouch input { width:60% }
+.tablet.cutting main section { display:none }
+.tablet #cutPanel button { margin-top:10px }
+@media(max-width:1050px) {
+  .tablet #tools button { padding-inline:9px; font-size:14px; min-width:55px }
+  .tablet .history button { padding-inline:11px; font-size:14px }
+  .tablet #wet { left:51%; font-size:14px }
+  .tablet .device { gap:6px }
+}
+@media(max-height:740px) and (orientation:landscape) {
+  .tablet main aside,.tablet main section { top:calc(var(--top) + 61px) }
+  .tablet #hint { font-size:14px }
+  .tablet .measurement { margin-bottom:6px }
+  .tablet .speed,.tablet .camera { margin-top:5px }
+  .tablet #thumbPads .thumb { height:110px; padding:9px }
+  .tablet #trimPanel input { min-height:36px }
+  .tablet .palette,.tablet .clay-state { margin-top:7px }
+}
+@media(max-height:650px) and (orientation:landscape) {
+  .tablet #pressureTitle,.tablet .force { display:none }
+  .tablet #trimPanel { max-height:calc(100dvh - 90px); overflow:auto; top:75px; transform:none }
+  .tablet #material { display:none }
+}
+@media(max-aspect-ratio:1/1) {
+  .tablet { --rail:clamp(182px,27vw,258px) }
+  .tablet main aside { width:53vw }
+  .tablet main section { width:31vw }
+  .tablet main section .force,.tablet #pressureTitle { position:fixed; width:var(--rail); right:var(--gutter); bottom:calc(var(--bottom) + 264px) }
+  .tablet main section .force:has(#left) { bottom:calc(var(--bottom) + 290px) }
+  .tablet #pressureTitle { bottom:calc(var(--bottom) + 323px) }
+  .tablet #hint { max-width:100% }
+  .tablet .speed,.tablet .camera { position:fixed; width:29vw; left:50%; transform:translateX(-50%) }
+  .tablet .speed { bottom:calc(var(--bottom) + 163px) }
+  .tablet .speed #power { min-width:80px }
+  .tablet .camera { bottom:calc(var(--bottom) + 82px) }
+  .tablet #thumbPads .thumb { height:185px }
+  .tablet .palette { position:fixed; top:auto; left:var(--gutter); bottom:calc(var(--bottom) + 288px) }
+  .tablet .clay-state { position:fixed; top:auto; left:auto; right:var(--gutter); bottom:calc(var(--bottom) + 348px); width:25vw; justify-content:end }
+  .tablet #touchTools:not([hidden]) { display:flex; gap:16px; align-items:center }
+  .tablet #touchTools label { width:28vw }
+  .tablet #cutPanel,.tablet #trimPanel,.tablet #trimStats { width:42vw; max-width:none; transform:none; top:calc(var(--top) + 74px) }
+  .tablet #trimStats { display:grid; grid-template-columns:1fr 1fr; align-items:center }
+  .tablet #trimStats[hidden] { display:none }
+  .tablet #trimPanel button,.tablet #cutPanel button { display:inline-flex }
+  .tablet #trimPanel button[hidden],.tablet #cutPanel button[hidden] { display:none }
+  .tablet #trimPanel #trimTouch,.tablet #trimPanel .radius { width:42vw; position:fixed; bottom:calc(var(--bottom) + 22px); left:var(--gutter) }
+  .tablet #trimPanel .radius { bottom:calc(var(--bottom) + 158px) }
+  .tablet #cutPanel .wireGauge { position:fixed; bottom:calc(var(--bottom) + 35px); left:var(--gutter) }
+}
+@media(max-width:840px) {
+  .tablet #fps,.tablet header b svg,.tablet #settings svg { display:none }
+  .tablet #wet { padding:8px 12px }
+  .tablet #water { display:none }
+  .tablet header b { font-size:23px }
+}
+@media(max-width:735px) {
+  .tablet #tools button,.tablet .history button { padding-inline:7px; min-width:44px; font-size:13px }
+  .tablet #wet { bottom:calc(var(--bottom) + 60px); left:50% }
+  .tablet #settings { font-size:0 }
+  .tablet #settings svg { display:block }
+  .tablet #thumbPads .thumb { width:25vw }
+  .tablet .camera { bottom:calc(var(--bottom) + 110px) }
+  .tablet .speed { bottom:calc(var(--bottom) + 181px) }
 }

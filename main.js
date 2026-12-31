@@ -1,3 +1,4 @@
+import { tablet, thumb } from './tablet.js'
 import { sector, radiusAt, handContacts } from './surface.js'
 import { finishing } from './finish.js'
 import { Throwing } from './throwing.js'
@@ -5,11 +6,12 @@ import { studio } from './studio.js'
 import { initialOffset, Clay, shapes, patterns, pigments, maxMass } from './clay.js'
 import { frameMeter } from './rumble.js'
 import { watchRelease } from './updates.js'
-import { analog, controls, feedback, rightStick } from './controller.js'
+import { analog, controls, controllerName, feedback, rightStick } from './controller.js'
 
 const game = new Throwing()
 const view = studio(game.clay)
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]))
+const touch=tablet(ui,game)
 const dialog = ui.controls
 const modal = () => document.querySelector('dialog[open]')
 const vibrate = feedback(ui, getPad)
@@ -63,6 +65,9 @@ function switchSide() {
 ui.side.onclick = switchSide
 function chooseTool(tool) {
   if (tool === 'Hands' && game.inside) switchSide()
+  touch.clear()
+  drag=null
+  ui.altTool.setAttribute('aria-pressed','false')
   ui.surface.hidden = tool === 'Hands'
   ui.pattern.hidden = tool !== 'Brush'
   ui.pattern.value = game.pattern
@@ -122,7 +127,23 @@ addEventListener('blur', () => {
 
 const { canvas } = view
 canvas.onpointerdown = e => {
-  if (finish.wire || drag || e.button !== 0) return
+  if (e.button!==0 || touch.active) return
+  if (touch.enabled && drag?.mode==='hands' && !drag.second && drag.id!==e.pointerId) {
+    canvas.setPointerCapture(e.pointerId)
+    drag.second={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}
+    return
+  }
+  if (drag) return
+  if (finish.wire) {
+    if (!touch.enabled) return
+    const w=finish.wire
+    if (!w.locked && !game.wheel.rpm) { ui.lockHeight.click(); return }
+    if (w.progress===1 && !w.trim) return
+    const mode=w.trim ? w.trim.ready ? 'loop' : 'center' : 'wire'
+    canvas.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,mode,x:e.clientX,y:e.clientY,dx:0,dy:0,side:1}
+    return
+  }
   const hit = view.hit(e.clientX, e.clientY)
   if (!hit) return
   canvas.setPointerCapture(e.pointerId)
@@ -136,16 +157,48 @@ canvas.onpointerdown = e => {
       else hi = clay.hand
     }
   }
-  drag = { center:clay.open===0 && clay.eccentricity>0, hand: clay.hand, x: e.clientX, y: e.clientY, dx: 0, dy: 0, side: hit.x < 0 ? -1 : 1, opening: clay.open < 1 }
+  const mode=clay.open<1 ? 'lump' : game.tool==='Hands' ? 'hands' : 'tool'
+  drag = { id:e.pointerId,mode,center:clay.open===0 && clay.eccentricity>0, hand: clay.hand, x: e.clientX, y: e.clientY, dx: 0, dy: 0, side: hit.x < 0 ? -1 : 1, opening: clay.open < 1 }
 }
 canvas.onpointermove = e => {
   if (!drag) return
+  if (drag.second?.id===e.pointerId) {
+    drag.second.dx=e.clientX-drag.second.x
+    drag.second.dy=e.clientY-drag.second.y
+    return
+  }
+  if (drag.id!==e.pointerId) return
   drag.dx = (e.clientX - drag.x) * drag.side
   drag.dy = drag.y - e.clientY
 }
-canvas.onlostpointercapture = canvas.onpointerup = () => { drag = null }
+canvas.onlostpointercapture = canvas.onpointercancel = canvas.onpointerup = e => {
+  if (drag?.id===e.pointerId || drag?.second?.id===e.pointerId) drag=null
+}
+addEventListener('resize',()=>{ drag=null })
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) drag=null })
+document.addEventListener('click',e=>{
+  if (e.target.closest('button,select')) { drag=null; touch.clear() }
+},true)
 
 function mouseInput() {
+  if (drag.mode==='wire') {
+    return {left:1,right:1,lift:Math.max(-1,drag.dy/90)}
+  }
+  if (drag.mode==='center') return {left:1,right:1,lift:0}
+  if (drag.mode==='loop') {
+    const hit=view.hit(drag.x+drag.dx,drag.y-drag.dy)
+    if (hit && Math.hypot(hit.x,hit.z)<.88) {
+      return {left:ui.loopWidth.valueAsNumber/100,right:ui.loopForce.valueAsNumber/100,lift:0,
+        loop:{radius:Math.min(.78,Math.hypot(hit.x,hit.z)),angle:Math.atan2(hit.z,hit.x)}}
+    }
+    return {left:0,right:0,lift:0}
+  }
+  if (drag.second) {
+    const first={x:drag.x,dx:drag.dx*drag.side,dy:-drag.dy}
+    const [a,b]=first.x<drag.second.x ? [first,drag.second] : [drag.second,first]
+    const l=thumb(true,a.dx,a.dy), r=thumb(false,b.dx,b.dy)
+    return {left:l.force,right:r.force,lift:(l.lift+r.lift)/2,pair:{inside:l.lift,outside:r.lift}}
+  }
   if (drag.center) return { left:1, right:1, lift:0 }
   if (drag.opening) return { left: 0, right: 1, lift: 0 }
   if (game.tool !== 'Hands') {
@@ -164,7 +217,9 @@ function mouseInput() {
     const x=hit.x-offset*Math.cos(game.wheel.angle)
     const z=hit.z+offset*Math.sin(game.wheel.angle)
     const angle=Math.atan2(x,Math.abs(z))
-    return { left:0,right:1,lift:0,point:{hand,angle} }
+    const pressure=touch.enabled ? touch.power() : 1
+    const secondary=touch.enabled && touch.alt()
+    return {left:secondary ? pressure : 0,right:secondary ? 0 : pressure,lift:0,point:{hand,angle}}
   }
   if (drag.dy > Math.max(6, Math.abs(drag.dx))) {
     return { left: 1, right: 1, lift: Math.min(1, drag.dy / 70) }
@@ -175,7 +230,7 @@ function mouseInput() {
 
 const colors = { Terracotta: '#b96140', Porcelain: '#eddfc9', Celadon: '#749888', Basalt: '#494341' }
 let body = 'Terracotta'
-const finish = finishing(ui, game, view, colors, () => body, (clay, material) => {
+const finish = finishing(ui, game, view, touch, colors, () => body, (clay, material) => {
   game.remember(game.clay)
   game.clay = clay
   game.clearFailure()
@@ -218,11 +273,11 @@ function label(el, value) {
 }
 
 // A preview embedded without gamepad permission should still be playable.
-const isDualSense = pad => /dualsense|054c.*0ce6/i.test(pad.id)
+const isDualSense = pad => controllerName(pad)==='DualSense'
 function getPad() {
   try {
     const pads = Array.from(navigator.getGamepads?.() ?? []).filter(p => p?.mapping === 'standard')
-    return pads.find(isDualSense) ?? pads[0]
+    return pads.find(isDualSense) ?? pads.find(p=>controllerName(p)==='DualShock 4') ?? pads[0]
   } catch (error) {
     if (error.name !== 'SecurityError') throw error
     ui.info.title = 'Open the game in a separate browser tab for gamepad access.'
@@ -231,7 +286,7 @@ function getPad() {
 
 let lastDevice
 function showControls(pad) {
-  const name = !pad ? 'Mouse & keyboard' : isDualSense(pad) ? 'DualSense' : 'Gamepad'
+  const name = !pad && touch.enabled ? 'Touch' : controllerName(pad)
   if (name === lastDevice) return
   lastDevice = name
   ui.shelfPad.hidden = ui.kilnPad.hidden = !pad
@@ -352,7 +407,7 @@ function showState(pad, input, contacts) {
       clay.failure === 'Cut through' ? 'The tool pierced the wall.' : 'Pressure stayed in one spot too long.'
     hint = reason + (pad ? ' Square to undo or Triangle to reset.' : ' Z to undo or R to reset.')
   }
-  label(ui.hint, hint)
+  if (!touch.enabled) label(ui.hint, hint)
   label(ui.saturation, Math.round(clay.water * 100) + '%')
   const uneven = clay.eccentricity > 0 && game.condition === 'Stable'
   label(ui.condition, uneven ? (centering ? 'Off center' : 'Uneven wall') : game.condition)
@@ -483,7 +538,7 @@ function shortcuts(pad, dt, paused) {
 }
 
 const saved = watchRelease(game, () => ({ angle, body }), () =>
-  !modal() && !finish.wire && !drag && !keys.size && performance.now() - lastInput > 2500)
+  !modal() && !finish.wire && !drag && !touch.active && !keys.size && performance.now() - lastInput > 2500)
 if (saved) {
   angle = saved.angle
   body = saved.body
@@ -511,7 +566,8 @@ view.animate(time => {
   }
   if (ui.kiln.open && keys.has('KeyD')) buttons.right = .55
   const kilnForce = ui.kiln.open && document.hasFocus() && !document.hidden ? finish.control(dt,buttons) : 0
-  const input = paused ? {left: 0, right: 0, lift: 0} : drag ? mouseInput() : buttons
+  const thumbs=touch.enabled && !paused && !finish.wire ? touch.input() : null
+  const input = paused ? {left: 0, right: 0, lift: 0} : drag ? mouseInput() : thumbs ?? buttons
   if (!paused && !finish.wire) {
     if (buttons.reset && !last.reset) game.reset()
     else if (buttons.undo && !last.undo) game.undo()
@@ -528,6 +584,13 @@ view.animate(time => {
     handContacts(game.clay,game.hands,game.wheel.angle,input,
       game.wheel.rpm>0 && !game.waitForRelease && !game.openedWithRight) : null
   showState(pad, input, contacts)
+  touch.update(contacts,finish.wire,paused)
+  // Resizing clears the WebGL buffer. Adapt before drawing so the wheel stays visible.
+  const fps = meter(time)
+  if (fps != null && !paused) {
+    label(ui.fps, fps + ' FPS')
+    view.adapt(fps)
+  }
   const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture, game.wheel.angle, game.risk > 1 || game.stress > .5, finish.wire,
     game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts)
   finish.afterRender()
@@ -537,9 +600,4 @@ view.animate(time => {
     tool: finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right
   })
-  const fps = meter(time)
-  if (fps != null && !paused) {
-    label(ui.fps, fps + ' FPS')
-    view.adapt(fps)
-  }
 })

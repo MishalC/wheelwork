@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Wheelwork">
+  <meta name="theme-color" content="#f5ead9">
   <link rel="icon" href="data:,">
   <title>Wheelwork · Throwing studio</title>
   <link rel="stylesheet" href="/style.css">
@@ -32,6 +35,10 @@
         <button id="side">Outside</button>
         <select aria-label="Brush pattern" id="pattern"></select>
       </div>
+      <div id="touchTools" class="touchOnly" hidden>
+        <button id="altTool" aria-pressed="false">Erase</button>
+        <label>Pressure<input type="range" id="strength" value="65" min="5" max="100"></label>
+      </div>
       <div class="palette">
         <small id="paletteLabel">Clay body</small>
         <div id="colors"></div>
@@ -48,7 +55,7 @@
       <div class="measurement"><span id="height">9.6</span> cm</div>
       <small id="detail">Opening</small>
       <div class="measurement"><span id="value">0</span> <span id="unit">%</span></div>
-      <small>Pressure</small>
+      <small id="pressureTitle">Pressure</small>
       <div class="force"><span id="leftLabel">A</span><div><i id="left"></i></div><output id="leftGauge" hidden aria-label="Left hand wall thickness"></output></div>
       <div class="force"><span id="rightLabel">D</span><div><i id="right"></i></div><output id="rightGauge" hidden aria-label="Right hand wall thickness"></output></div>
       <div class="speed">
@@ -63,6 +70,14 @@
         <input type="range" aria-label="Camera elevation" id="camera" min="10" max="88" value="35">
       </label>
     </section>
+    <div id="thumbPads" class="touchOnly" hidden>
+      <div id="insidePad" class="thumb" role="group" aria-label="Left thumb, inside hand">
+        <span>Inside</span><i></i><strong id="insideAction">Steady</strong>
+      </div>
+      <div id="outsidePad" class="thumb" role="group" aria-label="Right thumb, outside hand">
+        <span>Outside</span><i></i><strong id="outsideAction">Open</strong>
+      </div>
+    </div>
   </main>
   <footer>
     <div class="bindings">
@@ -82,7 +97,7 @@
     <h1>Cut the foot</h1>
     <p id="cutHint"></p>
     <div class="wireGauge"><div><i id="heightMark"></i></div><span id="wireReading"></span></div>
-    <button id="lockHeight" class="primary">Lock height ×</button>
+    <button id="lockHeight" class="primary">Lock height <span class="padKey">×</span></button>
     <progress id="cutProgress" max="1" value="0" aria-label="Wire progress"></progress>
     <button id="pullWire" class="primary">Hold to pull</button>
     <button id="cancelCut">Back to wheel</button>
@@ -91,12 +106,17 @@
     <small>Trimming · Loop tool</small>
     <h1 id="trimStage">Flip the pot</h1>
     <p id="trimHint"></p>
-    <input type="range" id="loopPosition" min="0" max="780" aria-label="Loop radius">
+    <label class="radius"><span class="touchOnly">Radius</span><input type="range" id="loopPosition" min="0" max="780" aria-label="Loop radius"></label>
+    <div id="trimTouch" class="touchOnly" hidden>
+      <label>Angle<input type="range" id="loopAngle" min="-180" max="180" value="0"></label>
+      <label>Width<input type="range" id="loopWidth" min="0" max="100" value="0"></label>
+      <label>Pressure<input type="range" id="loopForce" min="5" max="100" value="42"></label>
+    </div>
     <button id="holdLoop" class="primary">Hold to center</button>
     <button id="spinTrim">Stop wheel · R3</button>
-    <button id="undoTrim">Undo pass □</button>
-    <button id="endTrim">Finish ×</button>
-    <button id="discardTrim">Discard trim ○</button>
+    <button id="undoTrim">Undo pass <span class="padKey">□</span></button>
+    <button id="endTrim">Finish <span class="padKey">×</span></button>
+    <button id="discardTrim">Discard trim <span class="padKey">○</span></button>
   </aside>
   <section id="trimStats" hidden>
     <small>Clay left</small>
@@ -112,7 +132,14 @@
     <form method="dialog"><button aria-label="Close controls">✕</button></form>
     <small>Wheelwork</small>
     <h2>Throwing controls</h2>
-    <p>Connect a DualSense and press a button in this window.</p>
+    <label class="twoHandSetting"><strong>Touch layout</strong><input type="checkbox" role="switch" id="touchMode"></label>
+    <div class="touchOnly" id="touchGuide">
+      <p><strong>Center and open.</strong> Hold the clay until steady. Lift, then press again. To open early, hold the right pad alone.</p>
+      <p><strong>Throw.</strong> Drag up on the pot to pull. Drag toward the center to narrow or away to widen. For independent hands, rest both thumbs on the pads. Slide inward for pressure, outward to release. Move up or down to change height. Red rings warn of thin clay.</p>
+      <p><strong>Decorate.</strong> Choose a tool and draw on the wall. Tap Outside to reach the inside. Use Erase, Smooth or Wide cut for the second tool action.</p>
+      <p><strong>Finish.</strong> Lock the wire in green and drag down. Flip, center and trace the foot. On the shelf, choose Glaze &amp; fire. Slide the pot down and back up to coat it. Hold Heat or Vent and slide up for more power.</p>
+    </div>
+    <p>Connect a DualSense or DualShock 4 and press a button. PS4 controllers use browser rumble where supported. Adaptive triggers require DualSense.</p>
     <label class="twoHandSetting"><strong>Two-hand throwing</strong><input type="checkbox" role="switch" id="twoHands"></label>
     <p>After opening, hold L1 for the inside hand and R1 for the outside. Move each with its stick. L2 widens, R2 narrows. Squeeze and lift together to pull. Release the shoulders for camera and speed. With Hands selected, L3 wets and R3 changes tools.</p>
     <p>Pressure adds resistance under each finger. Below 5 mm, the guide turns red and the pressing hand pulses. Below 3 mm, it pulses faster.</p>
@@ -175,7 +202,7 @@
       <label>Piece name <input id="pieceName" maxlength="50" required autocomplete="off"></label>
       <p id="dimensions"></p>
       <p id="saveError" role="alert"></p>
-      <div class="actions"><button type="button" id="back">Back</button><button type="button" id="flipPot">Flip &amp; trim △</button><button type="submit" class="primary">Save to shelf <span id="saveKey"></span></button></div>
+      <div class="actions"><button type="button" id="back">Back</button><button type="button" id="flipPot">Flip &amp; trim <span class="padKey">△</span></button><button type="submit" class="primary">Save to shelf <span id="saveKey"></span></button></div>
     </form>
   </dialog>
   <dialog id="gallery">

@@ -58,7 +58,7 @@ function thumbnail(canvas) {
   return result.toDataURL('image/jpeg',.82)
 }
 
-export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
+export function finishing(ui, game, view, touch, colors, getBody, openCopy, newLump) {
   let wire = null, pulling = false, previousSpeed = 0
   const setMode = active => {
     document.body.classList.toggle('cutting', active)
@@ -117,6 +117,7 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
   }
   ui.holdLoop.onlostpointercapture = () => { holding = false }
   addEventListener('blur',()=>{ holding = false })
+  ui.loopAngle.oninput = () => { wire.trim.angle=ui.loopAngle.valueAsNumber*Math.PI/180 }
   ui.loopPosition.oninput = () => { wire.trim.radius = ui.loopPosition.valueAsNumber/1000 }
   ui.spinTrim.onclick = () => game.wheel.toggle()
   ui.undoTrim.onclick = () => wire.trim.undo()
@@ -129,7 +130,17 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
   function trimming(dt,input,keys,pad) {
     const t = wire.trim
     const move = Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || analog(pad?.axes[0] ?? 0,.15)
-    t.advance(dt,game.wheel.rpm,holding && !t.ready ? 1 : input.left,holding ? 1 : input.right,move,input.lift,game.wheel.angle)
+    const tablet=touch.enabled
+    if (input.loop && t.ready && !t.through) {
+      t.radius=input.loop.radius
+      t.angle=input.loop.angle
+    }
+    const wide=tablet ? ui.loopWidth.valueAsNumber/100 : 0
+    const power=tablet ? ui.loopForce.valueAsNumber/100 : 1
+    t.advance(dt,game.wheel.rpm,holding ? (t.ready ? wide : 1) : input.left,
+      holding ? (t.ready ? power : 1) : input.right,move,input.lift,game.wheel.angle)
+    ui.trimTouch.hidden=!tablet || !t.ready
+    ui.loopAngle.value=Math.round(Math.atan2(Math.sin(t.angle),Math.cos(t.angle))*180/Math.PI)
     wire.tension = t.pressure
     if (t.returning && !t.flip) {
       wire.shown = false
@@ -148,10 +159,13 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     ui.floorGauge.classList.toggle('danger',t.through || t.floorMM<3)
     label(ui.trimStage,t.returning ? 'Turning upright' : t.flip<1 ? 'Flip the pot' : t.offset ? 'Center again' : t.through ? 'Cut through' : 'Trim the foot')
     label(ui.trimHint,t.returning ? 'Lifting the pot off the wheel…' :
+      tablet && !t.ready ? 'Hold the inverted pot until the wobble stops.' :
       !t.ready ? 'Hold '+(pad ? 'L2 + R2' : 'A + D')+' evenly until the wobble stops.' :
       t.through ? 'Undo the last pass to restore the floor.' :
+      tablet && !t.released ? 'Lift your finger before carving.' :
       !t.released ? 'Release both triggers or keys before cutting.' :
       t.floorMM<3 ? 'Thin floor! Ease off and move the loop.' :
+      tablet ? 'Drag over the base to trim. Leave a raised ring.' :
       (pad ? 'Stick ↔ radius, ↕ angle. R2 cuts, L2 widens.' : '← → radius, W/S angle. D cuts, A widens.')+' Leave a raised ring.')
     ui.loopPosition.hidden = !t.ready
     ui.loopPosition.disabled = t.through
@@ -159,7 +173,7 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     label(ui.holdLoop,t.ready ? 'Hold to carve' : 'Hold to center')
     ui.holdLoop.disabled = t.returning || t.through
     ui.spinTrim.hidden=!t.ready
-    label(ui.spinTrim,game.wheel.target ? 'Stop wheel · R3' : 'Spin wheel · R3')
+    label(ui.spinTrim,(game.wheel.target ? 'Stop wheel' : 'Spin wheel')+(tablet ? '' : ' · R3'))
     ui.undoTrim.disabled = !t.passes.length || t.returning
     ui.endTrim.disabled = !t.ready || t.through
     ui.discardTrim.disabled = t.returning
@@ -172,7 +186,8 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     ui.dimensions.textContent = dimensions(game.clay)
     ui.saveError.textContent = ''
     ui.saveDialog.showModal()
-    ui.pieceName.select()
+    if (touch.enabled) ui.flipPot.focus()
+    else ui.pieceName.select()
   }
 
   for (const [name,color] of Object.entries(glazes)) {
@@ -188,11 +203,21 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
   }
   let controlKiln, heldControl = 0
   for (const [button,value] of [[ui.decrease,-1],[ui.increase,1]]) {
+    let startY, pointer
     button.onpointerdown = e => {
+      startY=e.clientY
+      pointer=e.pointerId
       button.setPointerCapture(e.pointerId)
-      heldControl = value
+      heldControl = value*.55
     }
-    button.onlostpointercapture = () => { heldControl = 0 }
+    button.onpointermove=e=>{
+      if (touch.enabled && heldControl && e.pointerId===pointer)
+        heldControl=value*Math.max(.05,Math.min(1,.55+(startY-e.clientY)/155))
+    }
+    button.onpointerup=button.onpointercancel=button.onlostpointercapture = e => {
+      if (e.pointerId===pointer && Math.sign(heldControl)===value) heldControl = 0
+      pointer=null
+    }
   }
   addEventListener('blur',()=>{ heldControl = 0 })
   function kiln(item, clay) {
@@ -277,13 +302,30 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
       const glaze = ui.glaze.value
       let depth = 0, deepest = 0
       ui.kilnStage.textContent = 'Dip rim first'
-      ui.decrease.textContent = 'Lift · W'
-      ui.increase.textContent = 'Lower · S'
+      ui.decrease.textContent = touch.enabled ? '↑ Lift' : 'Lift · W'
+      ui.increase.textContent = touch.enabled ? '↓ Lower' : 'Lower · S'
       const fraction=view.previewGlaze(clay,colors[item.body],recipe,0,ui.sample,true)
       view.previewGlaze(clay,colors[item.body],addCoat(recipe,glaze,1),0,ui.wetCoat,true)
       ui.bath.style.setProperty('--liquid',glazes[glaze] ?? '#c5d9da')
       ui.bath.classList.add('dipping')
       ui.heat.max=limit
+      // Move the pot one physical pot-height per matching finger travel.
+      let grip, withdrawn=false
+      ui.bath.onpointerdown=e=>{
+        if (!touch.enabled || !ui.bath.classList.contains('dipping') || grip) return
+        ui.bath.setPointerCapture(e.pointerId)
+        grip={id:e.pointerId,y:e.clientY,depth,span:Math.max(80,ui.bath.clientHeight*fraction)}
+      }
+      ui.bath.onpointermove=e=>{
+        if (grip?.id!==e.pointerId) return
+        depth=Math.max(0,Math.min(limit,grip.depth+(e.clientY-grip.y)/grip.span))
+        deepest=Math.max(depth,deepest)
+        withdrawn=depth===0 && deepest>.005
+        immersion()
+      }
+      ui.bath.onpointerup=ui.bath.onlostpointercapture=ui.bath.onpointercancel=e=>{
+        if (grip?.id===e.pointerId) grip=null
+      }
       function immersion() {
         const lift=depth>=limit || (deepest>0 && depth<deepest)
         const pad=!ui.kilnPad.hidden
@@ -291,18 +333,20 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
         ui.wetCoat.style.clipPath='inset(0 0 '+(50+(.5-deepest)*fraction*100)+'% 0)'
         ui.decrease.classList.toggle('suggested',lift)
         ui.increase.classList.toggle('suggested',!lift)
-        ui.guidance.textContent=lift ? (pad ? '↑ Lift the left stick' : 'Hold Lift')+' until the rim clears the glaze.' :
+        ui.guidance.textContent=touch.enabled ?
+          (lift ? 'Drag up until the rim clears the bath.' : 'Drag the pot down to dip, then back up to lift.') :
+          lift ? (pad ? '↑ Lift the left stick' : 'Hold Lift')+' until the rim clears the glaze.' :
           (pad ? '↓ Push the left stick down' : 'Hold Lower')+' to dip. Lift early for a narrower band.'
         ui.heat.value=depth
         ui.firing.textContent=glaze+' · '+Math.round(depth*100)+'% submerged · Coat reaches '+Math.round(deepest*100)+'%'
       }
       immersion()
       controlKiln = (dt,input)=>{
-        const motion = heldControl || -input.lift
+        const motion = grip ? 0 : Math.sign(heldControl) || -input.lift
         depth = Math.max(0,Math.min(limit,depth+motion*dt*.68))
         deepest = Math.max(deepest,depth)
         immersion()
-        if (!depth && motion<0) {
+        if (!depth && (motion<0 || withdrawn)) {
           recipe=addCoat(recipe,glaze,deepest)
           ui.heat.max=1
           ui.bath.classList.remove('dipping')
@@ -324,7 +368,7 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
       const label = (el,value) => { if (el.textContent!==value) el.textContent=value }
       function display(heat,vent) {
         const {phase,temp,peak} = firing
-        const pad = !ui.kilnPad.hidden
+        const pad = !touch.enabled && !ui.kilnPad.hidden
         const guide = kilnGuide(firing,heat,vent,pad)
         const step = phases.indexOf(phase)
         if (ui.kiln.dataset.phase!==phase) {
@@ -349,15 +393,15 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
         const pos=Math.max(0,Math.min(1,guide.position))
         label(ui.meterValue,guide.count!=null ? 'Hold · '+guide.count+' / 10' : Math.round(pos*100)+'%')
         ui.kilnTrack.style.setProperty('--position',pos*100+'%')
-        label(ui.decrease,pad ? 'L2 · Vent' : 'A · Vent')
-        label(ui.increase,pad ? 'R2 · Heat' : 'D · Heat')
+        label(ui.decrease,touch.enabled ? 'Vent' : pad ? 'L2 · Vent' : 'A · Vent')
+        label(ui.increase,touch.enabled ? 'Heat' : pad ? 'R2 · Heat' : 'D · Heat')
         ui.decrease.classList.toggle('suggested',guide.action==='vent')
         ui.increase.classList.toggle('suggested',guide.action==='heat')
       }
       display(0,0)
       controlKiln = (dt,input)=>{
-        const heat = heldControl>0 ? .55 : input.right
-        const vent = heldControl<0 ? .55 : input.left
+        const heat = heldControl>0 ? heldControl : input.right
+        const vent = heldControl<0 ? -heldControl : input.left
         firing.advance(dt,heat,vent)
         if (firing.phase!=='Done') {
           display(heat,vent)
@@ -504,6 +548,7 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
       ui.wireReading.textContent = (wire.locked ? 'Locked · ' : 'Cut height · ')+reading
       ui.cutProgress.value = wire.progress
       const message = game.wheel.rpm ? 'Waiting for the wheel to stop…' :
+        touch.enabled ? (wire.locked ? 'Drag down on the wheel to pull the wire through.' : 'Tap Lock height in the green zone to leave more clay for trimming.') :
         !wire.locked ? 'Press '+(pad ? '×' : 'Space')+' in the green zone. A high cut leaves less clay for trimming.' :
         pad ? 'Hold L2 and R2 to tension the wire. Pull the left stick down toward you.' :
         'Hold S or the button below to draw the wire under the foot.'
