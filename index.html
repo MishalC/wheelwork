@@ -1,23 +1,76 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Wheelwork • Studio</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#402f25;font:15px system-ui;background:radial-gradient(ellipse at 50% 42%,#fff9eb,#e8d9c5);overflow:hidden}canvas{display:block;touch-action:none;cursor:ew-resize}
-header,footer,aside,section,article{position:absolute}header,footer{left:4%;right:4%;display:flex;align-items:center;justify-content:space-between}
-header{top:4%;border-bottom:1px solid #62473235;padding-bottom:17px}
-b{font:italic bold 32px Georgia;letter-spacing:-1.5px}b svg{vertical-align:middle;margin-right:10px}
-button{cursor:pointer;color:inherit;border:1px solid #67432445;background:#fff8ec66;border-radius:30px;padding:11px 18px;font:inherit}button:hover{background:#fff8ec}
-aside,section{top:43%;transform:translateY(-50%)}aside{left:5%}section{right:5%;width:145px}h1{font:clamp(26px,3vw,52px) Georgia;margin:10px 0 24px}
-small{font:bold 11px system-ui;letter-spacing:2px;color:#915438}p{line-height:1.7}i{display:block;background:#67432425;margin:12px 0;height:5px;border-radius:4px}#bar{background:#ae502b}
-footer{bottom:4%;border-top:1px solid #62473235;padding-top:20px;font-size:14px}
-kbd{display:inline-block;padding:5px 8px;background:#fffaf0;border-radius:6px;box-shadow:0 2px #bda993;margin-right:5px}
-article{bottom:12%;left:50%;transform:translateX(-50%);white-space:nowrap}
-#colors button{padding:16px;border:3px solid #efe4d2;margin-right:10px}#colors .selected{outline:1px solid}
-dialog{border:0;border-radius:20px;background:#fff7ea;color:inherit;padding:32px}dialog::backdrop{background:#37241555}
-@media(max-width:850px){section,#info{display:none}footer{font-size:11px}aside{left:2%}}
-</style>
-<header><b><svg width="38" height="38" viewBox="0 0 40 40" fill="#aa502e"><path d="M10 4h20l-3 6H13zM12 12h16Q44 21 28 34H12Q-4 21 12 12"/><path stroke="#f5e9d7" fill="none" d="M3 18q17 7 34 0M3 23q17 7 34 0"/></svg>Wheelwork</b><div><span id="info"></span>　<button onclick="document.querySelector('dialog').showModal()">Controller settings</button></div></header>
-<aside><small>STUDIO　/　01</small><h1>Free throw</h1><small>CLAY BODY</small><p id="colors"></p><span id="material">Terracotta</span><p>Drag the clay<br>to shape it.</p></aside>
-<section><small>HAND HEIGHT</small><h1 id="meter">50%</h1><small>PRESSURE</small><i><i id="bar"></i></i></section>
-
-<footer><span><kbd>W</kbd><kbd>S</kbd> Height</span><span><kbd>A</kbd> Narrow</span><span><kbd>D</kbd> Widen</span><button id="undo">↶ Undo　Z</button><button id="reset">Reset　R</button></footer>
-<dialog><small>DUALSENSE</small><p>Press a button to connect. Use the left stick for height,<br>L2 to narrow, R2 to widen and △ to reset.</p><p>Rumble depends on browser support. Experimental trigger<br>resistance requires a USB cable and Chrome or Edge.</p><button id="usb">Toggle USB resistance</button><p id="status">Resistance off</p><form method="dialog"><button>Done</button></form></dialog>
-<script type="module" src="/main.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Wheelwork · Throwing studio</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <b><svg width="38" height="38" viewBox="0 0 40 40" fill="#aa502e" aria-hidden="true"><path d="M10 4h20l-3 6H13zM12 12h16Q44 21 28 34H12Q-4 21 12 12"/><path stroke="#f5e9d7" fill="none" d="M3 18q17 7 34 0M3 23q17 7 34 0"/></svg>Wheelwork</b>
+    <div class="device"><span id="info">Mouse &amp; keyboard</span>
+      <button id="settings">
+        <svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10q3 0 4 6l1 6q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-6q1-6 4-6Z"/><path d="M6 10h4M8 8v4M15 11h.2M18 9h.2"/></svg>
+        Controls
+      </button>
+    </div>
+  </header>
+  <main>
+    <aside>
+      <small id="stage">Throwing · 01 / 03</small>
+      <h1 id="title">Open the center</h1>
+      <p id="hint"></p>
+      <div class="palette">
+        <small>Clay body</small>
+        <div id="colors"></div>
+        <span id="material">Terracotta</span>
+      </div>
+    </aside>
+    <section>
+      <small>Pot height</small>
+      <div class="measurement"><span id="height">9.6</span> cm</div>
+      <small id="detail">Opening</small>
+      <div class="measurement"><span id="value">0</span> <span id="unit">%</span></div>
+      <small>Pressure</small>
+      <div class="force"><span id="leftLabel">A</span><div><i id="left"></i></div></div>
+      <div class="force"><span id="rightLabel">D</span><div><i id="right"></i></div></div>
+    </section>
+  </main>
+  <footer>
+    <div class="bindings">
+      <span><kbd id="moveKey">W S</kbd> Move</span>
+      <span><kbd id="innerKey">A</kbd> Narrow</span>
+      <span><kbd id="outerKey">D</kbd> <span id="outerAction">Open</span></span>
+      <span><kbd id="pullKey">A + D + W</kbd> Pull up</span>
+    </div>
+    <div class="history">
+      <button id="undo" disabled>Undo <span id="undoKey">Z</span></button>
+      <button id="reset">Reset <span id="resetKey">R</span></button>
+    </div>
+  </footer>
+  <dialog>
+    <form method="dialog"><button aria-label="Close controls">✕</button></form>
+    <small>Wheelwork</small>
+    <h2>Throwing controls</h2>
+    <p>Connect a DualSense and press a button in this window.</p>
+    <table>
+      <thead><tr><th>Action</th><th>DualSense</th><th>Keyboard</th></tr></thead>
+      <tbody>
+        <tr><td>Open the lump</td><td>Hold R2</td><td>Hold D</td></tr>
+        <tr><td>Move hands</td><td>Left stick ↕</td><td>W / S</td></tr>
+        <tr><td>Pull the wall up</td><td>L2 + R2 + stick ↑</td><td>A + D + W</td></tr>
+        <tr><td>Narrow / widen</td><td>L2 / R2</td><td>A / D</td></tr>
+        <tr><td>Undo / reset</td><td>□ / △</td><td>Z / R</td></tr>
+      </tbody>
+    </table>
+    <p>Release the triggers and move back down for another pass. With a mouse, hold on the lump to open it, then drag up to pull or sideways to shape.</p>
+    <small>Controller feedback</small>
+    <p>Rumble depends on browser support. Experimental trigger resistance requires a wired standard DualSense in Chrome or Edge.</p>
+    <button id="usb">Toggle USB resistance</button>
+    <span id="status" role="status">Resistance off</span>
+  </dialog>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>

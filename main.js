@@ -1,173 +1,164 @@
-import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-const scene=new T.Scene(), camera=new T.PerspectiveCamera(32,1,.1,60)
-const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
-document.body.append(renderer.domElement)
-camera.position.set(0,3.55,8.7)
-camera.lookAt(0,.67,0)
-onresize=()=>{
- renderer.setPixelRatio(Math.min(devicePixelRatio,2))
- renderer.setSize(innerWidth,innerHeight)
- camera.aspect=innerWidth/innerHeight
- camera.updateProjectionMatrix()
+import { Throwing } from './throwing.js'
+import { studio } from './studio.js'
+import { controls, feedback } from './controller.js'
+
+const game = new Throwing()
+const view = studio(game.clay)
+const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]))
+const dialog = document.querySelector('dialog')
+const vibrate = feedback(ui.usb, ui.status)
+const keys = new Set()
+let drag = null
+
+ui.undo.onclick = () => game.undo()
+ui.reset.onclick = () => game.reset()
+ui.settings.onclick = () => {
+  keys.clear()
+  dialog.showModal()
 }
-onresize()
-scene.add(new T.HemisphereLight(0xfff5df,0x654537,1.6))
-const key=new T.DirectionalLight(0xffe4c4,3)
-key.position.set(-3,5,3)
-scene.add(key)
-function mesh(geometry,color){
- const m=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:.66}))
- scene.add(m)
- return m
-}
-const wheel=mesh(new T.CylinderGeometry(1.78,1.72,.24,96),0xb78557)
-wheel.position.y=-.12
-const mark=mesh(new T.BoxGeometry(.05,.07,.025),0xffdfae)
-wheel.add(mark)
-mark.position.set(0,0,1.77)
-const pot=mesh(new T.BufferGeometry(),0xb96340)
-pot.material.side=T.DoubleSide
-const guide=mesh(new T.TorusGeometry(1,.009,8,96),0xffdc86)
-guide.material.emissive.set(0xbd7922)
-guide.rotation.x=Math.PI/2
-if(location.search.includes('studio'))new GLTFLoader().load('/studio.glb',g=>scene.add(g.scene))
-let radius,h=24
-function rebuild(){
- const p=[new T.Vector2(0,0)]
- radius.forEach((r,i)=>p.push(new T.Vector2(r,i/24)))
- for(let i=48;i>=4;i--)p.push(new T.Vector2(radius[i]-.095,i/24))
- p.push(new T.Vector2(0,4/24))
- pot.geometry.dispose()
- pot.geometry=new T.LatheGeometry(p,96)
-}
-function reset(){
- radius=Array.from({length:49},(_,i)=>.67+.29*Math.sin(i*Math.PI/41)-.12*Math.sin(i*Math.PI/21))
- rebuild()
-}
-reset()
-const keys=new Set()
-onkeydown=e=>{keys.add(e.code);if(e.code==='KeyR'&&!e.repeat)restart()}
-onkeyup=e=>keys.delete(e.code)
-const statusLine=document.querySelector('#status')
-let hid,busy=false,last=-1
-async function resistance(force){
- if(!hid?.opened||busy||force===last)return
- busy=true
- try{
-  const bytes=new Uint8Array(47)
-  bytes[0]=12
-  for(const offset of [10,21]){
-   bytes[offset]=force?1:5
-   bytes[offset+1]=40
-   bytes[offset+2]=force
-  }
-  await hid.sendReport(2,bytes)
-  last=force
- }catch{statusLine.textContent='USB output failed · unplug controller to reset';hid=null}
- finally{busy=false}
-}
-document.querySelector('#usb').onclick=async()=>{
- try{
-  if(hid?.opened){await resistance(0);await hid.close();hid=null;statusLine.textContent='Resistance off';return}
-  const [d]=await navigator.hid.requestDevice({filters:[{vendorId:0x054c,productId:0x0ce6}]})
-  if(!d)return
-  if(!d.collections.some(c=>c.outputReports.some(r=>r.reportId===2)))throw Error()
-  await d.open()
-  hid=d
-  last=-1
-  statusLine.textContent='USB enabled · click again to turn off'
- }catch{statusLine.textContent='Use Chrome or Edge with a wired standard DualSense'}
-}
-onblur=()=>{keys.clear();resistance(0)}
-onpagehide=()=>resistance(0)
-let prev=0,pulse=0,held=false
-const clamp=T.MathUtils.clamp
-renderer.setAnimationLoop(t=>{
- const dt=Math.min(.05,(t-prev)/1000)
- prev=t
- const pad=document.hasFocus()&&Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')
- const axis=pad?.axes?.[1]||0
- h=clamp(h+dt*25*(Number(keys.has('KeyW'))-Number(keys.has('KeyS'))-(Math.abs(axis)>.13?axis:0)),1,48)
- const down=pad?.buttons?.[3]?.pressed
- if(down&&!held)restart()
- held=down
- if(drag) h=drag.h
- const pressure=drag?drag.force:Math.max(+keys.has('KeyD'),pad?.buttons?.[7]?.value||0)-Math.max(+keys.has('KeyA'),pad?.buttons?.[6]?.value||0)
- const a=Math.abs(pressure)
- if(a>.04&&!pressing) remember()
- pressing=a>.04
- if(a>.04){
-  for(let i=1;i<=48;i++)radius[i]=clamp(radius[i]+pressure*dt*.53*Math.exp(-((i-h)**2)/28),.27,1.46)
-  rebuild()
-  if(t>pulse&&pad?.vibrationActuator?.playEffect){
-   pulse=t+95
-   pad.vibrationActuator.playEffect('dual-rumble',{duration:100,strongMagnitude:.18*a,weakMagnitude:.45*a}).catch(()=>{})
-  }
- }
- resistance(document.hasFocus()&&a>.04?Math.round(45+70*a):0)
- guide.position.y=h/24
- const r=radius[Math.round(h)]
- guide.scale.setScalar(r+.02)
- wheel.rotation.y+=dt*2
- info.textContent=pad?'DualSense / Gamepad':'Mouse & keyboard'
- meter.textContent=Math.round(h/48*100)+'%'
- bar.style.width=Math.round(a*100)+'%'
- renderer.render(scene,camera)
+addEventListener('keydown', e => {
+  if (dialog.open || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+  if (e.code === 'KeyZ') game.undo()
+  else if (e.code === 'KeyR') game.reset()
+  else keys.add(e.code)
+})
+addEventListener('keyup', e => keys.delete(e.code))
+addEventListener('blur', () => {
+  keys.clear()
+  drag = null
+  game.stop()
 })
 
-let drag=null,pressing=false
-const strokes=[]
-function remember(){strokes.push(radius.slice());if(strokes.length>60)strokes.shift()}
-function restart(){remember();reset()}
-function undoStroke(){if(strokes.length){radius=strokes.pop();rebuild()}}
-document.querySelector('#undo').onclick=undoStroke
-document.querySelector('#reset').onclick=restart
-addEventListener('keydown',e=>{if(e.code==='KeyZ')undoStroke()})
-const canvas=renderer.domElement, ray=new T.Raycaster()
-canvas.onpointerdown=e=>{
- ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera)
- const hit=ray.intersectObject(pot)[0]
- if(!hit)return
- canvas.setPointerCapture(e.pointerId)
- drag={x:e.clientX,h:clamp(hit.point.y*24,1,48),force:0,side:hit.point.x<0?-1:1}
+const { canvas } = view
+canvas.onpointerdown = e => {
+  if (drag || e.button !== 0) return
+  const hit = view.hit(e.clientX, e.clientY)
+  if (!hit) return
+  canvas.setPointerCapture(e.pointerId)
+  const clay = game.clay
+  if (clay.open === 1) {
+    // Choose the ring nearest the pointer in world height, accounting for stretch.
+    let lo = 0, hi = 1
+    for (let i = 0; i < 10; i++) {
+      clay.hand = (lo + hi) / 2
+      if (clay.contact.y < hit.y) lo = clay.hand
+      else hi = clay.hand
+    }
+  }
+  drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, side: hit.x < 0 ? -1 : 1, opening: clay.open < 1 }
 }
-canvas.onpointermove=e=>{if(drag)drag.force=clamp((e.clientX-drag.x)*drag.side/60,-1,1)}
-canvas.onlostpointercapture=canvas.onpointerup=()=>drag=null
-addEventListener('blur',()=>drag=null)
-for(const [name,color] of Object.entries({Terracotta:'#b96340',Porcelain:'#ebdeca',Celadon:'#749888',Basalt:'#433d3b'})){
- const btn=document.createElement('button')
- btn.title=name
- btn.style.background=color
- colors.append(btn)
- btn.onclick=()=>{
- colors.querySelector('.selected')?.classList.remove('selected')
- btn.className='selected'
- material.textContent=name
- pot.material.color.set(color)
- }
- if(name==='Terracotta')btn.click()
+canvas.onpointermove = e => {
+  if (!drag) return
+  drag.dx = (e.clientX - drag.x) * drag.side
+  drag.dy = drag.y - e.clientY
 }
-for(let i=1;i<=8;i++){
- const line=mesh(new T.TorusGeometry(.65+i*.135,.006,6,96),0x84502e)
- line.rotation.x=Math.PI/2
- line.position.y=.002
- wheel.add(line)
- line.position.y=.122
+canvas.onlostpointercapture = canvas.onpointerup = () => { drag = null }
+
+function mouseInput() {
+  if (drag.opening) return { left: 0, right: 1, lift: 0 }
+  if (drag.dy > Math.max(6, Math.abs(drag.dx))) {
+    return { left: 1, right: 1, lift: Math.min(1, drag.dy / 70) }
+  }
+  const force = Math.max(-1, Math.min(1, drag.dx / 70))
+  return { left: Math.max(0, -force), right: Math.max(0, force), lift: 0 }
 }
-const base=mesh(new T.CylinderGeometry(1.56,1.62,.32,96),0x493e36)
-base.position.y=-.4
-const tex=document.createElement('canvas')
-tex.width=tex.height=256
-const ctx=tex.getContext('2d'),grad=ctx.createRadialGradient(128,128,0,128,128,128)
-grad.addColorStop(0,'#371d10cc')
-grad.addColorStop(.58,'#371d1088')
-grad.addColorStop(1,'#371d1000')
-ctx.fillStyle=grad
-ctx.fillRect(0,0,256,256)
-for(const [size,y] of [[5,-.56],[2.1,.01]]){
- const shadow=new T.Mesh(new T.PlaneGeometry(size,size),new T.MeshBasicMaterial({map:new T.CanvasTexture(tex),transparent:true,depthWrite:false}))
- shadow.rotation.x=-Math.PI/2
- shadow.position.y=y
- scene.add(shadow)
+
+const colors = { Terracotta: '#b96140', Porcelain: '#eddfc9', Celadon: '#749888', Basalt: '#494341' }
+for (const [name, color] of Object.entries(colors)) {
+  const btn = document.createElement('button')
+  btn.title = name
+  btn.setAttribute('aria-label', name)
+  btn.style.backgroundColor = color
+  ui.colors.append(btn)
+  btn.onclick = () => {
+    for (const swatch of ui.colors.children) swatch.setAttribute('aria-pressed', swatch === btn)
+    ui.material.textContent = name
+    view.color(color)
+  }
+  if (name === 'Terracotta') btn.click()
 }
+
+function label(el, value) {
+  if (el.textContent !== value) el.textContent = value
+}
+
+// A preview embedded without gamepad permission should still be playable.
+const isDualSense = pad => /dualsense|054c.*0ce6/i.test(pad.id)
+function getPad() {
+  try {
+    const pads = Array.from(navigator.getGamepads?.() ?? []).filter(p => p?.mapping === 'standard')
+    return pads.find(isDualSense) ?? pads[0]
+  } catch (error) {
+    if (error.name !== 'SecurityError') throw error
+    ui.info.title = 'Open the game in a separate browser tab for gamepad access.'
+  }
+}
+
+let lastDevice
+function showControls(pad) {
+  const name = !pad ? 'Mouse & keyboard' : isDualSense(pad) ? 'DualSense' : 'Gamepad'
+  if (name === lastDevice) return
+  lastDevice = name
+  label(ui.info, name)
+  ui.info.classList.toggle('connected', !!pad)
+  const labels = pad
+    ? ['L2','R2','Stick ↕','L2','R2','L2 + R2 + ↑','□','△']
+    : ['A','D','W S','A','D','A + D + W','Z','R']
+  const fields = ['leftLabel','rightLabel','moveKey','innerKey','outerKey','pullKey','undoKey','resetKey']
+  fields.forEach((id, i) => label(ui[id], labels[i]))
+}
+
+function showState(pad, input) {
+  const clay = game.clay
+  const opening = clay.open < 1
+  const stage = opening ? 1 : clay.height < 1.55 ? 2 : 3
+  const { gauge } = clay.contact
+  const up = pad ? 'push the left stick up' : 'press W'
+  const down = pad ? 'move the left stick down' : 'hold S'
+  const both = pad ? 'L2 and R2' : 'A and D'
+  let hint
+  if (opening) {
+    hint = pad ? 'Hold R2 to press into the center and make a well.' : 'Hold D or press and hold on the lump to make a well.'
+  } else if (game.openedWithRight) {
+    hint = pad ? 'Keep R2 held, squeeze L2 and push the left stick up.' : 'Keep holding D, then hold A and W to pull. Or release and drag upwards.'
+  } else if (clay.hand > .96) {
+    const shape = pad ? 'L2 or R2' : 'A or D'
+    hint = 'Shape the rim with ' + shape + '. Release pressure and ' + down + ' to start another pass.'
+  } else if (stage === 2) {
+    hint = 'Hold ' + both + ' together and ' + up + ' to pull the wall taller.'
+  } else {
+    hint = pad ? 'Squeeze L2 to narrow or R2 to widen. Use the left stick to move along the wall.' : 'Press A to narrow or D to widen. Move with W and S, or drag sideways.'
+  }
+  label(ui.stage, 'Throwing · 0' + stage + ' / 03')
+  label(ui.title, ['','Open the center','Pull the walls','Shape the pot'][stage])
+  label(ui.hint, hint)
+  label(ui.height, (clay.height * 10).toFixed(1))
+  label(ui.detail, opening ? 'Opening' : 'Wall thickness')
+  label(ui.value, opening ? String(Math.floor(clay.open * 100)) : (gauge * 100).toFixed(1))
+  label(ui.unit, opening ? '%' : 'mm')
+  label(ui.outerAction, opening ? 'Open' : 'Widen')
+  ui.undo.disabled = !game.strokes.length
+  ui.left.style.width = input.left * 100 + '%'
+  ui.right.style.width = input.right * 100 + '%'
+}
+
+let prev = 0, last = {}
+view.animate(time => {
+  const dt = Math.min(.10, (time - prev) / 1000)
+  prev = time
+  const pad = getPad()
+  const paused = !document.hasFocus() || dialog.open
+  const buttons = controls(pad, keys)
+  const input = paused ? {left: 0, right: 0, lift: 0} : drag ? mouseInput() : buttons
+  if (!paused) {
+    if (buttons.reset && !last.reset) game.reset()
+    else if (buttons.undo && !last.undo) game.undo()
+  }
+  last = buttons
+  const changed = game.step(dt, input)
+  const pressure = Math.max(input.left, input.right)
+  vibrate(pad, time, changed && !drag ? pressure : 0, game.clay.contact.gauge || .48)
+  showControls(pad)
+  showState(pad, input)
+  view.draw(game.clay, dt, pressure)
+})

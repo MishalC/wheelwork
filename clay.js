@@ -1,0 +1,190 @@
+// One scene unit is 10 cm. Work in a radial section of the spinning vessel.
+const N = 64
+const FLOOR = .16
+const FOOT = .90
+const LIP_STEPS = 20
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+const mix = (a, b, f) => a + (b - a) * f
+const smooth = x => x * x * (3 - 2 * x)
+const indices = Array.from({ length: N + 1 }, (_, i) => i)
+const base = [[0, 0], [.78, 0], [.825, .007], [.852, .023], [.87, .05], [.885, .095], [FOOT, FLOOR]]
+const start = base.length - 1
+const top = start + N
+
+// Signed frustum integral. Travelling back down the inside subtracts the cavity.
+function area(a, b) {
+  return Math.PI * (a * a + a * b + b * b) / 3
+}
+
+export function volume(section) {
+  let sum = 0
+  for (let i = 1; i < section.length; i++) {
+    const [r, y] = section[i]
+    const [s, z] = section[i - 1]
+    sum += area(r, s) * (y - z)
+  }
+  return sum
+}
+
+function lip(outer, inner) {
+  const middle = (outer + inner) / 2
+  const half = (outer - inner) / 2
+  return Array.from({ length: LIP_STEPS + 1 }, (_, i) => {
+    const theta = Math.PI * i / LIP_STEPS
+    return [middle + half * Math.cos(theta), .8 * half * Math.sin(theta)]
+  })
+}
+
+function bezier(a, b, c, d, t) {
+  const s = 1 - t
+  return a*s*s*s + 3*b*s*s*t + 3*c*s*t*t + d*t*t*t
+}
+
+// The solid dome and the opened section share a fixed foot. The inner
+// portion of the dome rolls down to the floor as the thumb displaces clay.
+function mound() {
+  const curve = [...base]
+  for (let i = 1; i <= N; i++) {
+    const t = i / N
+    curve.push([bezier(FOOT, .982, .856, .58, t), bezier(FLOOR, .45, .67, .81, t)])
+  }
+  for (let i = 1; i <= LIP_STEPS; i++) {
+    const t = i / LIP_STEPS
+    curve.push([bezier(.58, .48, .35, .28, t), bezier(.81, .861, .91, .925, t)])
+  }
+  for (let i = N - 1; i >= 0; i--) {
+    const r = .04 + .24 * i / N
+    curve.push([r, .96 - .035 * (r / .28) ** 2])
+  }
+  curve.push([0, .96])
+  return curve
+}
+
+const solid = mound()
+const wallVolume = volume(solid) - volume(base)
+const outside = indices.map(i => FOOT + .043 * Math.sin(1.35 * Math.PI * i / N) - .028 * i / N)
+const inside = indices.map(i => .48 - .095 * Math.exp(-20 * i / N))
+const originalArea = indices.map(i => outside[i] ** 2 - inside[i] ** 2)
+const originalMean = indices.map(i => (outside[i] + inside[i]) / 2)
+const wallArea = (out, inn, i) => area(out[i-1], out[i]) - area(inn[i-1], inn[i])
+const weights = indices.slice(1).map(i => wallArea(outside, inside, i))
+const total = weights.reduce((a, b) => a + b)
+const fractions = weights.map(w => w / total)
+
+// Each ring keeps its fraction of the wall material. A pinch reduces its
+// annular area, so it has to grow vertically. Account for the rounded lip
+// separately, returning any clay released there to the wall.
+function wall(mean, strain) {
+  const out = [], inn = []
+  for (const i of indices) {
+    const half = originalArea[i] * Math.exp(-strain[i]) / (4 * mean[i])
+    out.push(mean[i] + half)
+    inn.push(mean[i] - half)
+  }
+  const cap = lip(out[N], inn[N])
+  const body = wallVolume - volume(cap)
+  const ys = [FLOOR]
+  for (let i = 1; i <= N; i++) {
+    ys.push(ys[i-1] + body * fractions[i-1] / wallArea(out, inn, i))
+  }
+  return [
+    ...base,
+    ...indices.slice(1).map(i => [out[i], ys[i]]),
+    ...cap.slice(1).map(([r, y]) => [r, ys[N] + y]),
+    ...indices.slice(0, N).reverse().map(i => [inn[i], ys[i]]),
+    [0, FLOOR],
+  ]
+}
+
+const opened = wall(originalMean, indices.map(() => 0))
+
+function opening(amount) {
+  if (!amount) return solid
+  const section = solid.map(([r, y], i) => [
+    mix(r, opened[i][0], amount),
+    mix(y, opened[i][1], amount)
+  ])
+  const scale = wallVolume / volume(section.slice(start))
+  for (let i = start; i < section.length; i++) {
+    section[i][1] = FLOOR + (section[i][1] - FLOOR) * scale
+  }
+  return section
+}
+
+export class Clay {
+  constructor(state) {
+    this.open = state?.open ?? 0
+    this.hand = state?.hand ?? 0
+    this.mean = state?.mean.slice() ?? originalMean.slice()
+    this.strain = state?.strain.slice() ?? indices.map(() => 0)
+    // Section data is immutable between rebuilds. Undo copies only the
+    // material variables, without recalculating or cloning the surface.
+    if (state) {
+      this.section = state.section
+      this.height = state.height
+    } else this.rebuild()
+  }
+
+  rebuild() {
+    this.section = this.open < 1 ? opening(this.open) : wall(this.mean, this.strain)
+    this.height = Math.max(...this.section.map(p => p[1]))
+  }
+
+  get contact() {
+    if (this.open < 1) {
+      const [r, y] = this.section[top + LIP_STEPS - Math.round(this.open * LIP_STEPS / 2)]
+      return { r, y, gauge: 0 }
+    }
+    const index = this.hand * N
+    const i = Math.min(N - 1, Math.floor(index))
+    const sample = (k, dir, axis) => mix(this.section[k][axis], this.section[k+dir][axis], index-i)
+    const outer = sample(start + i, 1, 0)
+    const inner = sample(top + LIP_STEPS + N - i, -1, 0)
+    return { r: outer, y: sample(start + i, 1, 1), gauge: outer - inner }
+  }
+
+  // Inputs are normalized analog pressures and signed upward stick travel.
+  step(dt, left, right, lift) {
+    if (this.open < 1) {
+      if (!right) return false
+      this.open = Math.min(1, this.open + dt * right * .82)
+      this.rebuild()
+      return true
+    }
+
+    const before = this.hand
+    this.hand = clamp(before + dt * lift * .62 / Math.sqrt(this.height), 0, 1)
+    const pinch = Math.min(left, right)
+    const pull = Math.max(0, this.hand - before) * pinch
+    // Give both fingers a little tolerance for uneven trigger travel.
+    const bias = right - left
+    const shape = Math.sign(bias) * Math.max(0, Math.abs(bias) - .25 * pinch)
+    if (!pull && !shape) return false
+
+    const hand = (before + this.hand) / 2
+    const width = clamp(.17 / (this.height - FLOOR), .078, .21)
+    const next = this.mean.slice()
+    for (let i = 1; i <= N; i++) {
+      const u = i / N
+      const anchor = smooth(Math.min(1, u / .18))
+      const brush = Math.exp(-.5 * ((u - hand) / width) ** 2) * anchor
+      // Logarithmic strain accumulates with distance travelled, not time
+      // spent holding the triggers. Roll off as the wall becomes fragile.
+      const limit = 1.16
+      const give = clamp((limit - this.strain[i]) / .45, 0, 1)
+      this.strain[i] = Math.min(limit, this.strain[i] + .32 * pull * brush * give / width)
+      next[i] += shape * dt * .39 * brush
+    }
+    for (let i = 1; i <= N; i++) {
+      // Nearby clay shares a little of the load. Limit the inside bore,
+      // outside diameter and radial thickness without discarding material.
+      const a = originalArea[i] * Math.exp(-this.strain[i])
+      const low = Math.max(a / 1.20, (.10 + Math.sqrt(.10 ** 2 + a)) / 2)
+      const high = Math.min(a / .12, (1.46 + Math.sqrt(1.46 ** 2 - a)) / 2)
+      const avg = (next[i-1] + (next[i+1] ?? next[i])) / 2
+      this.mean[i] = clamp(mix(next[i], avg, Math.min(.48, dt * 10)), low, high)
+    }
+    this.rebuild()
+    return true
+  }
+}
