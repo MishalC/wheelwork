@@ -1,12 +1,13 @@
-import { initialOffset, Clay, shapes, maxMass, pigments, patterns } from './clay.js'
+import { sectors } from './surface.js'
+import { footSteps, floorHeight, initialOffset, Clay, shapes, maxMass, pigments, patterns } from './clay.js'
 
 const key = 'wheelwork.handoff.v1'
 
 export function pack(clay) {
-  const {form,mass,open,eccentricity=open===0 ? initialOffset : 0,hand,mean,strain,paint,water=.4,lean=Array(65).fill(0),
+  const {form,mass,marks=Array(65).fill(null),underside=Array(footSteps+1).fill(null),foot=Array(footSteps+1).fill(0),open,eccentricity=open===0 ? initialOffset : 0,hand,mean,strain,paint,water=.4,lean=Array(65).fill(0),
     innerPaint=paint.slice(),outerPattern=Array(65).fill('Band'),innerPattern=Array(65).fill('Band'),
     innerCut=Array(65).fill(0),outerCut=Array(65).fill(0),failure=''} = clay
-  return {form,mass,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
+  return {form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
 }
 
 export function restore(data) {
@@ -22,11 +23,19 @@ export function restore(data) {
     !data.paint.every(x => x === null || Object.values(pigments).includes(x))) throw Error('Incompatible clay state')
   const state = pack(data)
   const rings = (a,check) => Array.isArray(a) && a.length === clay.mean.length && a.every(check)
-  if (!valid(state.eccentricity,0,initialOffset) ||
+  if (!Array.isArray(state.foot) || state.foot.length!==footSteps+1 ||
+      !state.foot.every(y=>valid(y,0,floorHeight-.002)) ||
+      !valid(state.eccentricity,0,initialOffset) ||
       ![state.innerCut,state.outerCut].every(a=>rings(a,x=>valid(x,0,1))) ||
       ![state.innerPattern,state.outerPattern].every(a=>rings(a,x=>patterns.includes(x))) ||
       !rings(state.innerPaint,x=>x===null || Object.values(pigments).includes(x)) ||
       !['','Wall folded','Slumped','Cut through'].includes(state.failure)) throw Error('Invalid surface')
+  const grid=(rows,n,check)=>Array.isArray(rows) && rows.length===n && rows.every(row=>
+    row===null || (Array.isArray(row) && row.length===sectors && row.every(check)))
+  const ink=v=>v===null || Object.values(pigments).includes(v)
+  if (!grid(state.marks,65,x=>x===null || (Array.isArray(x) && x.length===5 &&
+      ink(x[0]) && ink(x[1]) && valid(x[2],0,1) && valid(x[3],0,1) && valid(x[4],-.12,.12))) ||
+      !grid(state.underside,footSteps+1,x=>valid(x,0,floorHeight-.002))) throw Error('Invalid tool marks')
   Object.assign(clay, state)
   clay.rebuild()
   return clay

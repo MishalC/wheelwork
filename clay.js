@@ -1,14 +1,18 @@
+import { sectors, radiusAt } from './surface.js'
 // One scene unit is 10 cm. Work in a radial section of the spinning vessel.
 export const initialOffset = .21
 const N = 64
-const FLOOR = .16
+export const footSteps = 40
+export const footRadius = .78
+export const floorHeight = .16
+const FLOOR = floorHeight
 const FOOT = .90
 const LIP_STEPS = 20
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 const mix = (a, b, f) => a + (b - a) * f
 const smooth = x => x * x * (3 - 2 * x)
 const indices = Array.from({ length: N + 1 }, (_, i) => i)
-const base = [[0, 0], [.78, 0], [.825, .007], [.852, .023], [.87, .05], [.885, .095], [FOOT, FLOOR]]
+const base = [[0, 0], [footRadius, 0], [.825, .007], [.852, .023], [.87, .05], [.885, .095], [FOOT, FLOOR]]
 const start = base.length - 1
 const top = start + N
 
@@ -136,6 +140,26 @@ export function bandIndex(j) {
   return clamp(Math.min(j - start, top + N + LIP_STEPS - j), 0, N)
 }
 
+const losses = new WeakMap()
+function wallLoss(c) {
+  const prior=losses.get(c)
+  if (prior?.marks===c.marks && prior.section===c.section) return prior.value
+  let value=0
+  if (c.maxCuts.some(Boolean)) {
+    const section=c.section.map(point=>point.slice())
+    const original=volume(section)
+    for (let a=0;a<sectors;a++) {
+      for (let b=1;b<64;b++) {
+        section[6+b][0]=radiusAt(c,b,a,false)
+        section[154-b][0]=radiusAt(c,b,a,true)
+      }
+      value+=(original-volume(section))/sectors
+    }
+  }
+  losses.set(c,{marks:c.marks,section:c.section,value})
+  return value
+}
+
 export class Clay {
   static blank(form) {
     const clay = new Clay()
@@ -158,6 +182,10 @@ export class Clay {
 
   constructor(state) {
     this.eccentricity = state?.eccentricity ?? initialOffset
+    this.marks = state?.marks ?? indices.map(()=>null)
+    this.maxCuts = state?.maxCuts ?? indices.map(()=>0)
+    this.underside = state?.underside ?? Array(footSteps+1).fill(null)
+    this.foot = state?.foot.slice() ?? Array(footSteps+1).fill(0)
     this.water = state?.water ?? .4
     this.form = state?.form ?? 'Lump'
     this.mass = state?.mass ?? 3.5
@@ -199,6 +227,45 @@ export class Clay {
       }
     }
     this.height = Math.max(...this.section.map(p => p[1]))
+    this.checkCuts()
+  }
+
+  checkCuts() {
+    this.maxCuts = this.marks.map((row,b)=>{
+      if (!row) return 0
+      let worst=0
+      for (let a=0;a<sectors;a++) {
+        const cell=row[a]
+        if (!cell || !(cell[2]+cell[3])) continue
+        const gauge=radiusAt(this,b,a,false)-radiusAt(this,b,a,true)
+        if (gauge-this.wallVariation(gauge)<.006) this.failure='Cut through'
+        worst=Math.max(worst,cell[2]+cell[3])
+      }
+      return worst
+    })
+  }
+
+  get bottom() {
+    return Math.min(...this.foot.map((v,i)=>this.underside[i] ? Math.min(...this.underside[i]) : v))
+  }
+
+  get actualHeight() { return this.height-this.bottom }
+
+  // Subdivide the flat underside, then blend the last cut into the heel.
+  // Keep the original wall profile indexed independently of the foot.
+  get profile() {
+    const profile = this.foot.map((depth,i)=>[footRadius*i/footSteps,depth])
+    for (let j=2;j<start;j++) {
+      const [r,y] = base[j]
+      profile.push([r,y+this.foot[footSteps]*(1-y/FLOOR)])
+    }
+    return profile.concat(this.section.slice(start))
+  }
+
+  get grams() {
+    // The foot integral is linear in height, so use its angular mean.
+    // Evaluate wall losses per sector, caching them between trimming passes.
+    return Math.round((volume(this.profile)-wallLoss(this))*density*this.scale**3*1000)
   }
 
   get scale() {
@@ -300,7 +367,7 @@ export class Clay {
   }
 
   // Inputs are normalized analog pressures and signed upward stick travel.
-  step(dt, left, right, lift, tool = 'Hands', pigment, moisture = .6, inside = false, pattern = 'Band') {
+  step(dt, left, right, lift, tool = 'Hands', pigment, moisture = .6, hands, pair) {
     if (this.failure) return false
     const slip = (.7 + .5 * moisture) / Math.sqrt(this.scale)
     if (this.open < 1) {
@@ -311,39 +378,15 @@ export class Clay {
     }
 
     const before = this.hand
-    this.hand = clamp(before + dt * lift * .62 / Math.sqrt(this.height), 0, 1)
+    const travel=dt*.62/Math.sqrt(this.height)
+    let together=1
+    if (hands) {
+      hands.inside=clamp(hands.inside+travel*pair.inside,0,1)
+      hands.outside=clamp(hands.outside+travel*pair.outside,0,1)
+      together=Math.exp(-((hands.inside-hands.outside)**2)/.009)
+      this.hand=(hands.inside+hands.outside)/2
+    } else this.hand = clamp(before + travel*lift, 0, 1)
     const pressure = Math.max(left, right)
-    if (pressure && tool === 'Brush') {
-      const color = left > right ? null : pigment
-      const paint = inside ? this.innerPaint : this.paint
-      const motif = inside ? this.innerPattern : this.outerPattern
-      const reach = pattern === 'Band' ? .55 + pressure * 1.8 : 3 + pressure * 4
-      let changed = false
-      for (const i of indices) {
-        if (i < before * N - reach && i < this.hand * N - reach) continue
-        if (i > before * N + reach && i > this.hand * N + reach) continue
-        if (paint[i] !== color || (color && motif[i] !== pattern)) {
-          paint[i] = color
-          motif[i] = color ? pattern : 'Band'
-          changed = true
-        }
-      }
-      return changed
-    }
-    if (pressure && tool === 'Carve') {
-      const cuts = inside ? this.innerCut : this.outerCut
-      const paint = inside ? this.innerPaint : this.paint
-      const center = clamp((before+this.hand)*N/2, 2, N-2)
-      const width = right > left ? 1.35 : 4
-      for (let i=1; i<N; i++) {
-        const distance = (i-center)/width
-        if (Math.abs(distance) > 2.5) continue
-        cuts[i] += dt * pressure * (right > left ? .065 : .034) * Math.exp(-distance*distance) / this.scale
-        if (Math.abs(distance) < 1) paint[i] = null
-      }
-      this.rebuild()
-      return true
-    }
     if (pressure && tool === 'Rib') {
       // Lay a straight edge across a wide span, interpolating by physical
       // height. R2 presses toward the opposite face, L2 only smooths.
@@ -355,18 +398,19 @@ export class Clay {
         const weight = Math.sin(Math.PI*(i-lo)/(hi-lo)) ** 2
         const chord = mix(this.mean[lo],this.mean[hi],(y(i)-y(lo))/(y(hi)-y(lo)))
         const bend = (chord-this.mean[i])*pressure*4
-        const press = (inside ? 1 : -1)*right*.19
+        const press = -right*.19
         next[i] += dt*slip*weight*(bend+press)
       }
       this.applyRadius(next, dt)
       return true
     }
     const pinch = Math.min(left, right)
-    const pull = Math.max(0, this.hand - before) * pinch * slip
+    const rise=hands ? Math.min(Math.max(0,this.hand-before),travel*Math.max(0,Math.min(pair.inside,pair.outside))) : Math.max(0,this.hand-before)
+    const pull = rise*pinch*slip*together
     // Give both fingers a little tolerance for uneven trigger travel.
     const bias = right - left
     const shape = Math.sign(bias) * Math.max(0, Math.abs(bias) - .25 * pinch)
-    if (!pull && !shape) return false
+    if (!pull && !shape && !(pressure && together<1)) return false
 
     const hand = (before + this.hand) / 2
     const width = clamp(.17 / (this.height - FLOOR), .078, .21)
@@ -380,7 +424,12 @@ export class Clay {
       const limit = 1.16
       const give = clamp((limit - this.strain[i]) / .45, 0, 1)
       this.strain[i] = Math.min(limit, this.strain[i] + .32 * pull * brush * give / width)
-      next[i] += shape * dt * .39 * brush * slip
+      let force=shape*brush
+      if (hands) {
+        const contact=h=>anchor*Math.exp(-.5*((u-h)/width)**2)
+        force=together*force+(1-together)*(right*contact(hands.inside)-left*contact(hands.outside))
+      }
+      next[i] += force*dt*.39*slip
     }
     this.applyRadius(next, dt)
     return true

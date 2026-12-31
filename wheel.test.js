@@ -126,6 +126,7 @@ test('Wire needs a stopped wheel, both triggers and a downward stroke, then lift
   const wire = new Wire()
   const pull = {left:1,right:1,lift:-1}
   wire.advance(1,10,pull,false)
+  wire.lock(0)
   wire.advance(1,0,{...pull,right:0},false)
   wire.advance(1,0,{...pull,lift:1},false)
   assert.equal(wire.progress,0)
@@ -214,15 +215,15 @@ test('Interior carving removes material, cuts through and undoes independently o
   run(g,.1,press)
   run(g,.1)
   const prev = restore(JSON.parse(JSON.stringify(pack(g.clay))))
-  assert.equal(prev.innerPattern[35],'Diamonds')
-  assert.equal(prev.outerPattern[35],'Band')
+  assert.ok(prev.marks.some(row=>row?.some(cell=>cell?.[1])))
+  assert.ok(prev.marks[35].some(cell=>cell?.[0]))
   g.tool = 'Carve'
   run(g,.3,press)
   assert.equal(g.clay.contact.r,prev.contact.r)
-  assert.ok(volume(g.clay.section)<volume(prev.section))
-  assert.equal(g.clay.innerPaint[35],null)
-  assert.ok(g.clay.paint[35])
-  run(g,10,press)
+  assert.ok(g.clay.grams<prev.grams)
+  assert.ok(g.clay.marks[35].some(cell=>cell?.[3]>0 && !cell[1]))
+  assert.ok(g.clay.marks[35].some(cell=>cell?.[0]))
+  run(g,25,press)
   assert.equal(g.clay.failure,'Cut through')
   g.undo()
   assert.deepEqual(g.clay,prev)
@@ -234,7 +235,9 @@ test('Rib pressure shapes from the active face', () => {
     g.tool = 'Rib'
     g.inside = inside
     run(g,.5,{...idle,right:1})
-    return g.clay.contact.r
+    const displacement=g.clay.marks[35].map(cell=>cell?.[4] ?? 0)
+    assert.ok(displacement.includes(0))
+    return inside ? Math.max(...displacement) : Math.min(...displacement)
   }
   assert.ok(shape(true)-shape(false)>.04)
 })
@@ -280,4 +283,44 @@ test('Opening early preserves uneven walls through pulling, shelf reload and fir
   delete old.eccentricity
   assert.equal(restore(old).eccentricity,0)
   assert.equal(Clay.blank('Vase').eccentricity,0)
+})
+
+test('A stopped brush makes one mark. A revolution fills the circumference',()=>{
+  const g=vase()
+  g.tool='Brush'
+  g.wheel.set(0)
+  g.wheel.rpm=0
+  run(g,.5,{...idle,right:1})
+  const count=()=>g.clay.marks[35].filter(cell=>cell?.[0]).length
+  assert.ok(count()>0 && count()<6)
+  g.wheel.set(45)
+  run(g,2,{...idle,right:1})
+  assert.equal(count(),112)
+})
+
+test('Stopped carving is local and a stationary point can pierce the wall',()=>{
+  const g=vase()
+  g.tool='Carve'
+  g.wheel.rpm=0
+  g.wheel.set(0)
+  run(g,.1,{...idle,right:1})
+  const row=g.clay.marks[35]
+  assert.ok(row.some(cell=>cell?.[2]>0))
+  assert.ok(row.filter(Boolean).length<5)
+  run(g,4,{...idle,right:1})
+  assert.equal(g.clay.failure,'Cut through')
+})
+
+test('Paired hands lift together, separate heights bend, and volume is conserved',()=>{
+  const g=vase()
+  const h=g.clay.height
+  const v=volume(g.clay.section)
+  run(g,.4,{left:.7,right:.7,lift:1,pair:{inside:1,outside:1}})
+  assert.ok(g.clay.height>h)
+  assert.ok(Math.abs(volume(g.clay.section)-v)<1e-6)
+  const prev=g.clay.mean.slice()
+  run(g,.5,{left:.6,right:.6,lift:0,pair:{inside:1,outside:-1}})
+  assert.ok(g.hands.inside>g.hands.outside)
+  assert.notDeepEqual(g.clay.mean,prev)
+  assert.ok(Math.abs(volume(g.clay.section)-v)<1e-6)
 })

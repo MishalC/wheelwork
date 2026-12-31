@@ -1,3 +1,4 @@
+import { radiusAt, sector } from './surface.js'
 import * as T from 'three'
 
 const material = (color,roughness=.5,metalness=0) => new T.MeshStandardMaterial({color,roughness,metalness})
@@ -45,7 +46,7 @@ function brush() {
   return group
 }
 
-function loop() {
+export function loop() {
   const group = new T.Group()
   shaft(group,material('#93532e'),.37,1.22,.079,.068)
   const steel = material('#dad6c5',.23,.7)
@@ -60,7 +61,7 @@ export function modelingTools(scene) {
   const holder = new T.Group()
   holder.add(...Object.values(implementsByName))
   scene.add(holder)
-  return function place(clay,rotation,cut,tool,input,pigment,side,elevation) {
+  return function place(clay,rotation,cut,tool,input,pigment,side,elevation,azimuth) {
     holder.visible = !cut && !clay.failure && clay.open===1 && tool!=='Hands'
     if (!holder.visible) return
     const {r,y,gauge,offset} = clay.contact
@@ -72,11 +73,12 @@ export function modelingTools(scene) {
     implementsByName.Brush.tip.color.set(pigment)
     const internal = side==='Inside'
     const center = internal ? inner : offset
-    const radius = internal ? r-gauge : r
+    const world=internal ? Math.PI-azimuth : azimuth
+    const radius=radiusAt(clay,Math.round(clay.hand*64),sector(world-rotation),internal)
     const pressure = Math.max(input.left,input.right)
     const gap = .12*(1-pressure)*(internal ? -1 : 1)
     const cutaway = internal && elevation<65
-    const theta = internal ? (cutaway ? -.95 : -.32) : .69
+    const theta = Math.PI/2-world
     const distance = scale*radius + gap
     holder.position.set(center*scale*cosine+Math.cos(theta)*distance,
       y*scale,-center*scale*sine+Math.sin(theta)*distance)

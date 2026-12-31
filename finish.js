@@ -1,13 +1,36 @@
+import { Trim } from './trim.js'
+import { Clay } from './clay.js'
+import { analog } from './controller.js'
 import { Kiln } from './kiln.js'
 import { pack, restore } from './updates.js'
 import { exportPot, glazes } from './studio.js'
 
 export class Wire {
+  phase = 0
+  locked = false
+  get height() { return .066 + .056*Math.cos(this.phase) }
+
+  lock(rpm) {
+    if (!rpm) this.locked = true
+  }
+
+  slice(clay) {
+    const cut = new Clay(clay)
+    cut.underside=cut.underside.map(row=>row?.map(y=>Math.max(y,this.height)) ?? null)
+    cut.foot=cut.foot.map((y,i)=>cut.underside[i] ?
+      cut.underside[i].reduce((sum,v)=>sum+v,0)/cut.underside[i].length : Math.max(y,this.height))
+    return cut
+  }
+
   progress = 0
   lift = 0
   tension = 0
   advance(dt, rpm, input, pull) {
     if (rpm > 0) return
+    if (!this.locked) {
+      this.phase = (this.phase + dt*2.6) % (2*Math.PI)
+      return
+    }
     if (this.progress === 1) {
       this.tension = 0
       this.lift = Math.min(1, this.lift + dt * 2.5)
@@ -20,8 +43,8 @@ export class Wire {
 
 const prefix = 'wheelwork.piece.v1.'
 function dimensions(c, finish) {
-  if (finish) return (c.height*c.scale*9).toFixed(1) + ' cm tall · ' + finish.glaze + ' · ' + finish.coats + (finish.coats === 1 ? ' coat' : ' coats')
-  return (c.height * c.scale * 10).toFixed(1) + ' cm tall · ' + c.mass + ' kg'
+  if (finish) return (c.actualHeight*c.scale*9).toFixed(1) + ' cm tall · ' + finish.glaze + ' · ' + finish.coats + (finish.coats === 1 ? ' coat' : ' coats')
+  return (c.actualHeight * c.scale * 10).toFixed(1) + ' cm tall · ' + c.grams + ' g'
 }
 
 function thumbnail(canvas) {
@@ -46,6 +69,7 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
   }
   function cancel() {
     if (!wire) return
+    if (wire.original) game.clay = wire.original
     wire = null
     setMode(false)
     game.wheel.set(previousSpeed)
@@ -55,8 +79,12 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     previousSpeed = game.wheel.target
     game.wheel.set(0)
     wire = new Wire()
+    wire.original = game.clay
+    ui.lockHeight.hidden = false
+    ui.pullWire.hidden = ui.cutProgress.hidden = true
     setMode(true)
   }
+  ui.lockHeight.onclick = () => wire.lock(game.wheel.rpm)
   ui.finish.onclick = begin
   ui.cancelCut.onclick = cancel
   ui.pullWire.onpointerdown = e => {
@@ -66,11 +94,81 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
   ui.pullWire.onpointerup = ui.pullWire.onlostpointercapture = () => { pulling = false }
   addEventListener('blur', () => { pulling = false })
   ui.back.onclick = () => ui.saveDialog.close()
-  ui.saveDialog.onclose = cancel
+  ui.saveDialog.onclose = () => { if (!wire?.trim) cancel() }
+  let holding = false
+  function trimMode(active) {
+    holding = false
+    ui.trimPanel.hidden = ui.trimStats.hidden = !active
+    document.body.classList.toggle('trimming',active)
+  }
+  ui.flipPot.onclick = () => {
+    wire.trimmed = true
+    game.clay = new Clay(game.clay)
+    wire.trim = new Trim(game.clay)
+    wire.trim.original = wire.trim.snapshot()
+    ui.saveDialog.close()
+    ui.cutPanel.hidden = true
+    trimMode(true)
+    game.wheel.set(45)
+  }
+  ui.holdLoop.onpointerdown = e => {
+    ui.holdLoop.setPointerCapture(e.pointerId)
+    holding = true
+  }
+  ui.holdLoop.onlostpointercapture = () => { holding = false }
+  addEventListener('blur',()=>{ holding = false })
+  ui.loopPosition.oninput = () => { wire.trim.radius = ui.loopPosition.valueAsNumber/1000 }
+  ui.spinTrim.onclick = () => game.wheel.toggle()
+  ui.undoTrim.onclick = () => wire.trim.undo()
+  ui.endTrim.onclick = ui.discardTrim.onclick = e => {
+    const trim = wire.trim
+    if (e.currentTarget === ui.discardTrim) Object.assign(game.clay,trim.original)
+    trim.returning = true
+    game.wheel.set(0)
+  }
+  function trimming(dt,input,keys,pad) {
+    const t = wire.trim
+    const move = Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || analog(pad?.axes[0] ?? 0,.15)
+    t.advance(dt,game.wheel.rpm,holding && !t.ready ? 1 : input.left,holding ? 1 : input.right,move,input.lift,game.wheel.angle)
+    wire.tension = t.pressure
+    if (t.returning && !t.flip) {
+      wire.shown = false
+      wire.trim = null
+      trimMode(false)
+      keys.clear()
+      return
+    }
+    const grams = game.clay.grams
+    const label = (el,value) => { if (el.textContent!==value) el.textContent=value }
+    label(ui.weight,grams+' g')
+    label(ui.shavings,(t.startGrams-grams)+' g')
+    label(ui.trimMeasure,t.offset ? 'Off center' : 'Loop radius')
+    label(ui.distance,((t.offset || t.radius)*100*game.clay.scale).toFixed(1)+' mm')
+    label(ui.floorGauge,t.through ? 'Cut through' : t.floorMM.toFixed(1)+' mm')
+    ui.floorGauge.classList.toggle('danger',t.through || t.floorMM<3)
+    label(ui.trimStage,t.returning ? 'Turning upright' : t.flip<1 ? 'Flip the pot' : t.offset ? 'Center again' : t.through ? 'Cut through' : 'Trim the foot')
+    label(ui.trimHint,t.returning ? 'Lifting the pot off the wheel…' :
+      !t.ready ? 'Hold '+(pad ? 'L2 + R2' : 'A + D')+' evenly until the wobble stops.' :
+      t.through ? 'Undo the last pass to restore the floor.' :
+      !t.released ? 'Release both triggers or keys before cutting.' :
+      t.floorMM<3 ? 'Thin floor! Ease off and move the loop.' :
+      (pad ? 'Stick ↔ radius, ↕ angle. R2 cuts, L2 widens.' : '← → radius, W/S angle. D cuts, A widens.')+' Leave a raised ring.')
+    ui.loopPosition.hidden = !t.ready
+    ui.loopPosition.disabled = t.through
+    ui.loopPosition.value = Math.round(t.radius*1000)
+    label(ui.holdLoop,t.ready ? 'Hold to carve' : 'Hold to center')
+    ui.holdLoop.disabled = t.returning || t.through
+    ui.spinTrim.hidden=!t.ready
+    label(ui.spinTrim,game.wheel.target ? 'Stop wheel · R3' : 'Spin wheel · R3')
+    ui.undoTrim.disabled = !t.passes.length || t.returning
+    ui.endTrim.disabled = !t.ready || t.through
+    ui.discardTrim.disabled = t.returning
+  }
+
 
   function showSave() {
     ui.preview.src = thumbnail(view.canvas)
-    ui.pieceName.value = (game.clay.form === 'Lump' ? 'Pot' : game.clay.form) + ' · ' + getBody()
+    if (!wire.trimmed) ui.pieceName.value = (game.clay.form === 'Lump' ? 'Pot' : game.clay.form) + ' · ' + getBody()
     ui.dimensions.textContent = dimensions(game.clay)
     ui.saveError.textContent = ''
     ui.saveDialog.showModal()
@@ -308,9 +406,19 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     begin, cancel,
     advance(dt, input, keys, pad) {
       game.wheel.advance(dt,game.clay.mass)
+      if (wire.trim) return trimming(dt,input,keys,pad)
+      const before = wire.progress
       wire.advance(dt,game.wheel.rpm,input,pulling || keys.has('KeyS'))
+      if (before<1 && wire.progress===1) game.clay = wire.slice(game.clay)
+      ui.lockHeight.disabled = !!game.wheel.rpm
+      ui.lockHeight.hidden = wire.locked
+      ui.pullWire.hidden = ui.cutProgress.hidden = !wire.locked
+      ui.heightMark.style.bottom = (wire.height/.132*100)+'%'
+      const reading = (wire.height*game.clay.scale*100).toFixed(1)+' mm'
+      ui.wireReading.textContent = (wire.locked ? 'Locked · ' : 'Cut height · ')+reading
       ui.cutProgress.value = wire.progress
       const message = game.wheel.rpm ? 'Waiting for the wheel to stop…' :
+        !wire.locked ? 'Press '+(pad ? '×' : 'Space')+' in the green zone. A high cut leaves less clay for trimming.' :
         pad ? 'Hold L2 and R2 to tension the wire. Pull the left stick down toward you.' :
         'Hold S or the button below to draw the wire under the foot.'
       if (ui.cutHint.textContent !== message) ui.cutHint.textContent = message

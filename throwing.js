@@ -1,3 +1,4 @@
+import { stroke } from './surface.js'
 import { Clay, initialOffset } from './clay.js'
 import { Wheel, NORMAL_RPM } from './wheel.js'
 
@@ -5,6 +6,7 @@ export class Throwing {
   clay = new Clay()
   wheel = new Wheel()
   strokes = []
+  azimuth = .45
   tool = 'Hands'
   inside = false
   pattern = 'Band'
@@ -66,6 +68,7 @@ export class Throwing {
   }
 
   stop() {
+    this.hands=null
     this.openingDelay = 0
     this.waitForRelease = this.pressing || this.openedWithRight
     this.pressing = false
@@ -147,8 +150,16 @@ export class Throwing {
     return true
   }
 
-  step(dt, { left, right, lift }) {
+  step(dt, { left, right, lift, across=0, point, pair }) {
     if (dt <= 0) return false
+    if (pair && this.tool==='Hands' && this.clay.open===1) {
+      this.hands ??= {inside:this.clay.hand,outside:this.clay.hand}
+      // The original radial solver takes outside pressure first.
+      const inside=left
+      left=right
+      right=inside
+    } else this.hands=null
+    const initial = this.wheel.angle
     this.wheel.advance(dt, this.clay.mass)
     if (this.clay.failure) {
       this.wheel.set(0)
@@ -164,7 +175,8 @@ export class Throwing {
     if (left) this.openedWithRight = false
     const blocked = this.waitForRelease || this.openedWithRight
     const speed = this.wheel.rpm / NORMAL_RPM
-    const work = blocked ? 0 : Math.min(1.35, Math.sqrt(speed))
+    const local = this.clay.open===1 && this.tool!=='Hands'
+    const work = blocked ? 0 : local ? 1 : Math.min(1.35, Math.sqrt(speed))
     if (this.clay.open === 0 && !blocked) {
       if (left) {
         // A steady pair of hands draws the spinning mass inward. Unequal
@@ -202,10 +214,27 @@ export class Throwing {
     this.moisture = Math.max(0, this.moisture - dt * (.002 + (tool === 'Hands' ? .026 * pressure : 0)))
 
     let changed = false
-    const steps = Math.ceil(dt * 90)
+    if (local) {
+      const c=this.clay
+      const location = rotation=>({angle:(this.inside ? Math.PI-this.azimuth : this.azimuth)-rotation,band:c.hand*64})
+      const from=location(initial)
+      if (point) {
+        this.azimuth=point.angle
+        c.hand=point.hand
+      } else if (!blocked) {
+        this.azimuth=Math.max(-1.5,Math.min(1.5,this.azimuth+dt*across*1.6))
+        c.hand=Math.max(0,Math.min(1,c.hand+dt*lift*.62/Math.sqrt(c.height)))
+      }
+      if (pressure) {
+        const to=location(this.wheel.angle)
+        stroke(c,tool,this.inside,this.pigment,this.pattern,left,right,dt,point && !this.pressing ? to : from,to)
+        changed=true
+      }
+    }
+    const steps = local ? 0 : Math.ceil(dt * 90)
     for (let i = 0; i < steps; i++) {
       changed = this.clay.step(dt / steps, left * work, right * work, blocked ? 0 : lift,
-        tool, this.pigment, this.moisture, this.inside, this.pattern) || changed
+        tool, this.pigment, this.moisture, this.hands, pair) || changed
       if (opening && this.clay.open === 1) break
     }
     if (changed && previous) this.remember(previous)

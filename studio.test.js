@@ -41,29 +41,31 @@ test('heavier clay takes longer to open, wet hands reduce friction and rib flatt
   assert.ok(cup.contact.r < radius)
 })
 
-test('paint stays on its rings during reshaping, undo, update and reset', () => {
+test('local paint stays on the wall during reshaping, undo, update and reset', () => {
   const game = new Throwing()
   game.reset('Bowl')
+  game.wheel.rpm=0
+  game.wheel.set(0)
   game.clay.mass = 1
   game.tool = 'Brush'
   game.pigment = pigments.Jade
   game.step(.03,{...idle,right:1})
   game.step(.03,idle)
-  const painted = game.clay.paint.slice()
-  assert.ok(painted.includes(pigments.Jade))
+  const painted = game.clay.marks.slice()
+  assert.ok(painted[35].some(cell=>cell?.[0]===pigments.Jade))
   game.tool = 'Hands'
   game.step(.04,{...idle,left:1})
   game.step(.03,idle)
-  assert.deepEqual(game.clay.paint,painted)
+  assert.deepEqual(game.clay.marks,painted)
   assert.deepEqual(restore(JSON.parse(JSON.stringify(game.clay))),game.clay)
   game.tool = 'Brush'
   game.step(.02,{...idle,left:1})
-  assert.ok(game.clay.paint.every(p=>p===null))
+  assert.ok(game.clay.marks.every(row=>!row || row.every(cell=>!cell?.[0])))
   game.undo()
-  assert.deepEqual(game.clay.paint,painted)
+  assert.deepEqual(game.clay.marks,painted)
   game.reset()
   assert.equal(game.clay.mass,1)
-  assert.ok(game.clay.paint.every(p=>p===null))
+  assert.ok(game.clay.marks.every(row=>!row || row.every(cell=>!cell?.[0])))
 })
 
 test('wheel pulses are continuous and touch reacts to material, tool and pressure', () => {

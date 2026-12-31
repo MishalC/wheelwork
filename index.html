@@ -81,15 +81,40 @@
     <small>Finishing</small>
     <h1>Cut the foot</h1>
     <p id="cutHint"></p>
+    <div class="wireGauge"><div><i id="heightMark"></i></div><span id="wireReading"></span></div>
+    <button id="lockHeight" class="primary">Lock height ×</button>
     <progress id="cutProgress" max="1" value="0" aria-label="Wire progress"></progress>
     <button id="pullWire" class="primary">Hold to pull</button>
     <button id="cancelCut">Back to wheel</button>
   </aside>
+  <aside id="trimPanel" hidden>
+    <small>Trimming · Loop tool</small>
+    <h1 id="trimStage">Flip the pot</h1>
+    <p id="trimHint"></p>
+    <input type="range" id="loopPosition" min="0" max="780" aria-label="Loop radius">
+    <button id="holdLoop" class="primary">Hold to center</button>
+    <button id="spinTrim">Stop wheel · R3</button>
+    <button id="undoTrim">Undo pass □</button>
+    <button id="endTrim">Finish ×</button>
+    <button id="discardTrim">Discard trim ○</button>
+  </aside>
+  <section id="trimStats" hidden>
+    <small>Clay left</small>
+    <div class="measurement" id="weight"></div>
+    <small>Removed</small>
+    <div class="measurement" id="shavings"></div>
+    <small id="trimMeasure"></small>
+    <div class="measurement" id="distance"></div>
+    <small>Floor at tool</small>
+    <div class="measurement" id="floorGauge"></div>
+  </section>
   <dialog id="controls">
     <form method="dialog"><button aria-label="Close controls">✕</button></form>
     <small>Wheelwork</small>
     <h2>Throwing controls</h2>
     <p>Connect a DualSense and press a button in this window.</p>
+    <label><input type="checkbox" id="twoHands"> <strong>Two-hand throwing</strong> · DualSense</label>
+    <p>After opening, hold L1 for the inside hand and R1 for the outside. Move each with its stick. L2 widens, R2 narrows. Squeeze and lift together to pull. Release the shoulders for camera and speed. With Hands selected, L3 wets and R3 changes tools.</p>
     <small>Controller feedback</small>
     <div id="mix">
       <label>Wheel <input type="range" id="wheelMix" min="0" max="100" value="50"><output id="wheelLevel">50%</output></label>
@@ -119,7 +144,13 @@
         <tr><td>Wheel speed</td><td>Right stick ↔</td><td>← / →</td></tr>
         <tr><td>Stop / resume wheel</td><td>Cross (×)</td><td>X</td></tr>
         <tr><td>Camera angle</td><td>Right stick ↕</td><td>↑ / ↓</td></tr>
+        <tr><td>Trim after cutting</td><td>△ then L2 + R2</td><td>Flip &amp; trim then A + D</td></tr>
+        <tr><td>Move loop / cut</td><td>Left stick ↔ / R2</td><td>← → / D</td></tr>
+        <tr><td>Undo / finish trim</td><td>□ / ×</td><td>Z / F</td></tr>
         <tr><td>Cut &amp; save</td><td>Circle</td><td>F</td></tr>
+        <tr><td>Lock wire height</td><td>×</td><td>Space</td></tr>
+        <tr><td>Stop / spin during trim</td><td>R3</td><td>X</td></tr>
+        <tr><td>Freehand tools</td><td>Left stick</td><td>Q/E + W/S or drag</td></tr>
         <tr><td>Pull wire</td><td>L2 + R2 + left stick ↓</td><td>Hold S</td></tr>
         <tr><td>Undo / reset</td><td>□ / △</td><td>Z / R</td></tr>
       </tbody>
@@ -138,7 +169,7 @@
       <label>Piece name <input id="pieceName" maxlength="50" required autocomplete="off"></label>
       <p id="dimensions"></p>
       <p id="saveError" role="alert"></p>
-      <div class="actions"><button type="button" id="back">Back</button><button type="submit" class="primary">Save to shelf <span id="saveKey"></span></button></div>
+      <div class="actions"><button type="button" id="back">Back</button><button type="button" id="flipPot">Flip &amp; trim △</button><button type="submit" class="primary">Save to shelf <span id="saveKey"></span></button></div>
     </form>
   </dialog>
   <dialog id="gallery">

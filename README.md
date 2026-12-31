@@ -30,12 +30,23 @@ Install Node.js 22.12 or newer. In the project folder run `npm ci` and then `npm
 | Raise / lower camera | Right stick up/down | Up / down arrow |
 | Undo stroke / reset current form | Square / Triangle | Z / R |
 | Start or cancel a cut | Circle | F |
+| Lock wire height in the green zone | Cross | Space |
 | Draw the wire through the foot | Hold L2 + R2 and move the left stick down | Hold S |
+| Flip from the name dialog | Triangle | Flip & trim |
+| Recenter the inverted pot | Hold both triggers evenly | A + D |
+| Move the loop / cut / widen the cut | Left stick ↔ / R2 / add L2 | ← → / D / add A |
+| Undo a pass / finish / discard trim | Square / Cross / Circle | Z / F / Esc |
 | Save from the name dialog | Cross | Enter |
 
 For a vase, start a steady pull at the foot. At the rim, release both triggers and move the stick down. Repeat with a lighter squeeze. Widen the belly with R2, then move up and narrow the neck with L2. The wall reading is the radial thickness at the gold guide.
 
 Release both triggers once centered. Pressing R2 alone early locks in the remaining wobble. Uneven walls are thinner on one side, increasing the risk of collapse or cracking. With a mouse, hold the lump to center it, release, then hold again until it opens, then release. Drag upward from near the base and hold to raise the walls. Drag sideways toward or away from the center to shape them. Clay swatches change the appearance.
+
+## Optional two-hand throwing
+
+Enable **Controls → Two-hand throwing**. Center and open normally. Once the pot is open with Hands active, hold L1 to place the blue inside guide and R1 to place the gold outside guide. Each stick moves its own hand up and down. L2 presses outward and R2 presses inward. Align the guides, squeeze both triggers and raise both sticks together to pull. Offset their heights to bend the wall.
+
+Release the shoulders for normal camera and wheel controls. In this mode, L3 wets the hands and R3 switches to the rib. Use the Clay menu for weight. The browser remembers the setting locally.
 
 ## Shapes and tools
 
@@ -50,11 +61,11 @@ Once the center is open, use R1 or T to cycle tools. With a tool selected, press
 | Brush | Erase | Apply the selected motif |
 | Carve | Cut a wide channel | Cut a narrow groove |
 
-Create or P changes the brush between Band, Wave, Diamonds and Checks. D-pad left/right selects a pigment. Paint and carving follow the clay rings independently on each side. Carving takes material away and can cut through. The weight selector represents the starting mass.
+Create or P changes the brush between Band, Wave, Diamonds and Checks. D-pad left/right selects a pigment. The brush, rib and carving tool act only where they touch. Hold still for a full revolution to work a complete band. Stop the wheel with Cross or X for freehand designs. Steer with the left stick or Q/E and W/S, or drag the mouse on the pot. Band gives a plain stroke. Each face keeps its own paint and cuts. Carving takes material away and can cut through. The weight selector represents the starting mass.
 
 ## Wheel speed and wet clay
 
-The motor starts at 45 RPM. Adjust it from 0 to 150 RPM and watch the actual speed as the wheel accelerates or coasts. Heavier pieces take longer to respond. Speed affects how quickly pressure opens, shapes, smooths and paints clay. The wheel must be turning for those actions. Gravity still acts after it stops.
+The motor starts at 45 RPM. Adjust it from 0 to 150 RPM and watch the actual speed as the wheel accelerates or coasts. Heavier pieces take longer to respond. The wheel must turn to center, open or pull the clay. Other tools work at rest. Spinning spreads their action over more clay. Gravity still acts after it stops.
 
 Hand moisture and clay wetness are separate. A splash lubricates your hands. Repeated splashes soften the clay and can weaken the walls. Watch the condition below Wet hands and the red warning ring. When the clay is unstable, slow down, switch to Rib and press a trigger to take off excess water. Narrow a thin area with L2. Undo gives an unstable piece four seconds to recover before it can start sagging again.
 
@@ -62,7 +73,9 @@ High pressure held in one place makes the wall lean and fold. Release when the r
 
 ## Cutting and saving
 
-Once the center is open, select Cut & save. The wheel coasts to a stop. Tension the wire with both triggers and pull the left stick toward you, or hold S or the on-screen button. Release to pause. Use Circle or Back to wheel to cancel. After the cut, enter a name or accept the default and save to the shelf.
+Once the center is open, select Cut & save. The wheel coasts to a stop. The wire moves up and down. Press Cross or Space in the green zone to lock a low cut. A high cut leaves less clay in the floor. Tension the wire with both triggers and pull the left stick toward you, or hold S or the on-screen button. Release to pause. Use Circle or Back to wheel to cancel. After the cut, enter a name or accept the default and save to the shelf.
+
+To trim, choose Flip & trim before saving. Match trigger pressure to center the foot, then release both triggers. Move the left stick horizontally for radius and vertically for angle. R3 or X stops or restarts the wheel for local cuts. Cut a shallow recess from the center outward. Lift the loop to skip a ring and bevel the outside edge. Watch the floor thickness at the loop. Cutting through blocks finishing until you undo or discard the trim. The counter estimates wet weight from clay volume and density. Removed grams count the current trimming session, excluding the wire cut and water loss.
 
 Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Wheelwork save.
 
@@ -70,7 +83,7 @@ On the shelf choose a piece with the D-pad and press Square for Glaze & fire. Ch
 
 Press Square to load the kiln. Squeeze R2 halfway to dry and heat the pot. Release near 1180 °C, then use R2 to heat and L2 to vent as needed to stay within 1145–1215 °C. Let the piece cool naturally or use L2 to accelerate cooling at the risk of cracking. Keyboard controls are S/W for immersion and withdrawal, D/A for heat and vent. Hold the corresponding on-screen buttons for mouse control.
 
-The game uses a simplified single firing. Each ring heats and cools according to its thickness. Moisture, uneven heating, carved grooves, lean, stretching and glaze thickness contribute to stress. If peak stress reaches the failure threshold, a visible crack appears at the weakest band. The result shows the cause and the height above the original foot. Firing uses a fixed 10% linear shrinkage. Glaze color affects appearance, while coat count and dip depth affect firing. Temperatures and times are gameplay parameters.
+The game uses a simplified single firing. Each ring heats and cools according to the thickness at its deepest cut. Moisture, uneven heating, carved grooves, lean, stretching and glaze thickness contribute to stress. If peak stress reaches the failure threshold, a visible crack appears at the weakest band. The result shows the cause and the height above the original foot. Firing uses a fixed 10% linear shrinkage. Glaze color affects appearance, while coat count and dip depth affect firing. Temperatures and times are gameplay parameters.
 
 ## Controller feedback
 

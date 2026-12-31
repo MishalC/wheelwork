@@ -16,8 +16,8 @@ function thermalModel(clay, recipe) {
   const bands = clay.mean.map((_,i) => {
     const [r,y] = clay.section[6+i]
     const bore = clay.section[154-i][0]
-    const mm = (r-bore-clay.wallVariation(r-bore))*100*clay.scale
-    const cut = (clay.innerCut[i]+clay.outerCut[i])*100*clay.scale
+    const mm = (Math.max(.002,r-bore-clay.wallVariation(r-bore)-clay.maxCuts[i]))*100*clay.scale
+    const cut = (clay.innerCut[i]+clay.outerCut[i]+clay.maxCuts[i])*100*clay.scale
     const coats = coatsAt(recipe,y/clay.height)
     return {mm, cut, y, coats, temp:20, water:clay.water+.025*coats}
   })

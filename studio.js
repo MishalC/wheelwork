@@ -1,29 +1,21 @@
-import { modelingTools } from './tools.js'
+import { sectors, sector, motif, radiusAt } from './surface.js'
+import { loop, modelingTools } from './tools.js'
 import { coatsAt } from './kiln.js'
 import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-import { bandIndex } from './clay.js'
+import { bandIndex, footSteps } from './clay.js'
 
 const tau = 2 * Math.PI
 
 // The lathe topology is constant, so only update vertex buffers while throwing.
 export const glazes = { Clear:null, Seafoam:'#409888', Indigo:'#284e99', Honey:'#cc7829', 'Chalk white':'#efe5d3' }
 
-function motif(pattern, i, band) {
-  const across = Math.abs(i%14-7)
-  const up = Math.abs(band%10-5)
-  switch (pattern) {
-    case 'Wave': return Math.abs(band%10 - 5 - 2.5*Math.sin(tau*i/14)) < 1.8
-    case 'Diamonds': return across/7 + up/5 <= .92
-    case 'Checks': return (i%14 < 7) === (band%10 < 5)
-    default: return true
-  }
-}
-
-function clayMesh(section) {
-  const segments = 112
+const extraRings = footSteps-1
+function clayMesh(piece) {
+  const section = piece.profile
+  const segments = sectors
   const count = section.length
   const geometry = new T.LatheGeometry(section.map(([x,y]) => new T.Vector2(x,y)), segments)
   const { position, normal } = geometry.attributes
@@ -46,26 +38,28 @@ function clayMesh(section) {
     return [Math.sin(a), Math.cos(a), Math.sin(3*a), Math.cos(5*a)]
   })
 
+  const custom = new T.Color()
   const tint = new T.Color()
   const base = new T.Color()
-  function update(section, clay, body = '#b96140', finish) {
+  function update(profile, clay, body = '#b96140', finish, footOnly = false) {
     const glaze = finish && glazes[finish.glaze]
     const enamel = new T.Color(glaze ?? '#ffffff')
     const coats = finish?.coats ?? 0
     material.roughness = finish ? .34 - coats*.07 : .43
-    const offsets = section.map((_,j)=>clay?.open ? clay.sectionOffset(j) : 0)
+    const offsets = profile.map((_,i)=>clay?.open ? clay.sectionOffset(Math.max(0,i-extraRings)) : 0)
     base.set(body)
     let inside = false
     const rimIndex = 6 + 64 + 10 // foot, wall bands and half of the rounded lip
-    for (let j = 0; j < count; j++) {
-      const [r, y] = section[j]
+    for (let row = 0; row < (footOnly ? extraRings+7 : count); row++) {
+      const j = Math.max(0,row-extraRings)
+      const [r, y] = profile[row]
       const band = bandIndex(j)
       const inward = j > rimIndex && !!clay
       const paint = inward ? clay?.innerPaint : clay?.paint
       const pattern = inward ? clay?.innerPattern : clay?.outerPattern
       tint.set(paint?.[band] ?? body)
-      const [r0, y0] = section[Math.max(0, j-1)]
-      const [r1, y1] = section[Math.min(count-1, j+1)]
+      const [r0, y0] = profile[Math.max(0, row-1)]
+      const [r1, y1] = profile[Math.min(count-1, row+1)]
       // Glaze pools in carved channels and settles more heavily low on the pot.
       base.set(body)
       const layers = finish ? coatsAt(finish,y/clay.height) : 0
@@ -75,24 +69,53 @@ function clayMesh(section) {
         base.lerp(enamel,cover)
         tint.lerp(enamel,paint[band] ? cover*.43 : cover)
       }
-      const offset = offsets[j]
-      const slope = (offsets[j-1] ?? offset) - (offsets[j+1] ?? offset)
+      const cells = j>=6 && j<=154 ? clay?.marks[band] : null
+      const underside = clay?.underside[Math.min(row,footSteps)]
+      const offset = offsets[row]
+      const slope = (offsets[row-1] ?? offset) - (offsets[row+1] ?? offset)
       const angle = Math.atan2(r0-r1, y1-y0)
-      if (y1 < y0) inside = true
+      if (inward) inside = true
       const shade = (inside ? .64 : 1) * (.72 + .28 * Math.min(1, y * 6))
       for (let i = 0; i <= segments; i++) {
         const [sin, cos, wave, ripple] = directions[i]
-        const k = i * count + j
+        const k = i * count + row
         // A slight unevenness and fine throwing marks break up specular reflections.
-        const wobble = (wave * .006 + ripple * .003) * Math.min(1, y * 4)
-        const radius = r * (1 + wobble)
+        const wobble = j < 6 ? 0 : (wave * .006 + ripple * .003) * Math.min(1, y * 4)
+        const a=i%segments
+        const cell=cells?.[a]
+        const localRadius=cell && band>0 && band<64 ? radiusAt(clay,band,a,inward) : r
+        const radius = localRadius * (1 + wobble)
+        const baseY = underside && row<extraRings+6 ?
+          (row<=footSteps ? underside[a] : y+(underside[a]-clay.foot[footSteps])*(1-clay.section[j][1]/.16)) : y
         const ridges = Math.sin(y * 101 + r * 43 + wave * .4)
         const tilt = (slope ? Math.atan2(r0-r1 + slope*sin, y1-y0) : angle) + .032 * ridges * r + wobble
-        position.setXYZ(k, sin * radius + offset, y + wobble * r * .65, cos * radius)
+        position.setXYZ(k, sin * radius + offset, baseY + wobble * r * .65, cos * radius)
         normal.setXYZ(k, sin * Math.cos(tilt), Math.sin(tilt), cos * Math.cos(tilt))
         const intensity = shade * (1 + .019 * ridges)
-        const ink = motif(pattern?.[band],i,band) ? tint : base
+        let ink = motif(pattern?.[band],i,band) ? tint : base
+        if (cell) {
+          const pigment=cell[Number(inward)]
+          ink=pigment ? custom.set(pigment) : base
+          if (pigment && glaze && layers) ink.lerp(enamel,Math.min(.42,layers*.14))
+        }
         color.setXYZ(k, intensity*ink.r, intensity*ink.g, intensity*ink.b)
+      }
+    }
+    // Recompute normals along the two directions of the deformed mesh.
+    if (clay) {
+      const along=new T.Vector3(), across=new T.Vector3(), temp=new T.Vector3()
+      for (let row=1;row<(footOnly ? extraRings+6 : count-1);row++) {
+        const j=row-extraRings
+        if (j<6 ? !clay.underside.some(Boolean) :
+            ![j-1,j,j+1].some(k=>clay.marks[bandIndex(k)])) continue
+        for (let i=0;i<=segments;i++) {
+          const k=i*count+row
+          along.fromBufferAttribute(position,k+1).sub(temp.fromBufferAttribute(position,k-1))
+          across.fromBufferAttribute(position,((i+1)%segments)*count+row)
+            .sub(temp.fromBufferAttribute(position,((i+segments-1)%segments)*count+row))
+          across.cross(along).normalize()
+          normal.setXYZ(k,across.x,across.y,across.z)
+        }
       }
     }
     if (finish?.crack != null) {
@@ -103,16 +126,17 @@ function clayMesh(section) {
       const to = Math.min(64,finish.crack+13)
       for (let k=from;k<=to;k++) {
         const a = Math.sin(k*1.7)*.023 + (k-from)*.006
-        const [r,y] = section[6+k]
+        const y = profile[extraRings+6+k][1]
+        const r = radiusAt(clay,k,sector(a),false)
         const ripple = (.006*Math.sin(3*a)+.003*Math.cos(5*a))*Math.min(1,y*4)
         const radius = r*(1+ripple)
-        path.push(new T.Vector3(radius*Math.sin(a)+offsets[6+k],y+ripple*r*.65,radius*Math.cos(a)+.003))
+        path.push(new T.Vector3(radius*Math.sin(a)+offsets[extraRings+6+k],y+ripple*r*.65,radius*Math.cos(a)+.003))
       }
       const fissure = new T.TubeGeometry(new T.CatmullRomCurve3(path),path.length*3,.009,6,false)
       mesh.add(new T.Mesh(fissure,new T.MeshStandardMaterial({color:'#2b1917'})))
     }
     position.needsUpdate = normal.needsUpdate = color.needsUpdate = true
-    geometry.computeBoundingSphere()
+    if (!footOnly) geometry.computeBoundingSphere()
   }
   update(section)
   function dispose() {
@@ -219,11 +243,12 @@ function makeWheel(scene) {
 // Export just the painted vessel, with the Z-up conversion left to the
 // importing program. GLB uses meters, whereas one wheel unit is 10 cm.
 export async function exportPot(clay, color, name, finish) {
-  const pot = clayMesh(clay.section)
+  const pot = clayMesh(clay)
   const mesh = pot.mesh
   mesh.name = name
-  pot.update(clay.section, clay, color, finish)
+  pot.update(clay.profile, clay, color, finish)
   mesh.scale.setScalar(.1 * clay.scale * (finish ? .9 : 1))
+  mesh.position.y=-clay.bottom*mesh.scale.y
   mesh.updateMatrixWorld()
   try {
     return await new GLTFExporter().parseAsync(mesh, { binary:true })
@@ -284,23 +309,26 @@ export function studio(clay) {
   const placeTools = modelingTools(scene)
   const wire = cuttingWire()
   scene.add(wire)
-  const pot = clayMesh(clay.section)
+  const pot = clayMesh(clay)
+  const cutter = loop()
+  scene.add(cutter)
   // The cutaway follows the fixed section topology. Connect adjacent
   // wall bands once and stream only their positions during sculpting.
   const edges = new T.Group()
   const edgeMaterial = new T.MeshBasicMaterial({side:T.DoubleSide})
   const triangles = []
-  for (let i=0; i<6; i++) triangles.push(155,i,i+1)
-  triangles.push(155,6,154)
+  const n = extraRings
+  for (let i=0; i<n+6; i++) triangles.push(n+155,i,i+1)
+  triangles.push(n+155,n+6,n+154)
   for (let i=6; i<70; i++) {
     const inner = 160-i
-    triangles.push(i,i+1,inner, inner,i+1,inner-1)
+    triangles.push(n+i,n+i+1,n+inner, n+inner,n+i+1,n+inner-1)
   }
-  for (let i=71;i<90;i++) triangles.push(70,i,i+1)
+  for (let i=71;i<90;i++) triangles.push(n+70,n+i,n+i+1)
   for (const sign of [-1,1]) {
     const geometry = new T.BufferGeometry()
     geometry.setIndex(triangles)
-    geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3*clay.section.length),3))
+    geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3*(clay.section.length+n)),3))
     const edge = new T.Mesh(geometry,edgeMaterial)
     edge.frustumCulled = false
     edge.scale.x = sign
@@ -311,6 +339,13 @@ export function studio(clay) {
     new T.MeshBasicMaterial({ color: '#ffda8f' }))
   guide.rotation.x = -Math.PI/2
   const tips = [-1,1].map(() => new T.Mesh(new T.SphereGeometry(.025,16,12), guide.material))
+  const rests=[0x438ac4,0xffca57].map(color=>{
+    const ring=new T.Mesh(new T.TorusGeometry(1,.009,6,96),new T.MeshBasicMaterial({color,depthTest:false,transparent:true,opacity:.85}))
+    ring.rotation.x=-Math.PI/2
+    ring.renderOrder=6
+    scene.add(ring)
+    return ring
+  })
   const axis = new T.Mesh(new T.RingGeometry(.024,.037,36),new T.MeshBasicMaterial({color:0xfff7da,depthTest:false}))
   axis.rotation.x = -Math.PI/2
   axis.renderOrder = 5
@@ -321,7 +356,7 @@ export function studio(clay) {
     new GLTFLoader().load('/studio.glb', gltf => scene.add(gltf.scene))
   }
   const ray = new T.Raycaster()
-  let section, body, bands
+  let section, body, bands, foot, profile, marks
   let elevation = 35
   let height = clay.height
   return {
@@ -329,9 +364,9 @@ export function studio(clay) {
     previewGlaze(piece, color, finish, elevation, output) {
       const preview = new T.Scene()
       const camera = new T.PerspectiveCamera(32,canvas.width/canvas.height,.01,60)
-      const sample = clayMesh(piece.section)
+      const sample = clayMesh(piece)
       try {
-        sample.update(piece.section,piece,color,finish)
+        sample.update(piece.profile,piece,color,finish)
         preview.add(sample.mesh,key.clone(),rim.clone(),new T.HemisphereLight(0xfff5eb,0x9e7864,1.3))
         const sphere = sample.mesh.geometry.boundingSphere
         const distance = sphere.radius*4.2*Math.max(1,1/camera.aspect)
@@ -366,16 +401,26 @@ export function studio(clay) {
     color: value => { body = value; section = null },
     hit(x, y) {
       ray.setFromCamera(new T.Vector2(2*x/innerWidth-1, 1-2*y/innerHeight), camera)
-      return ray.intersectObject(pot.mesh)[0]?.point.divideScalar(pot.mesh.scale.x)
+      const hit=ray.intersectObject(pot.mesh).find(h=>!edges.visible || h.point.z<=0)
+      if (!hit) return
+      hit.point.y-=pot.mesh.position.y
+      return hit.point.divideScalar(pot.mesh.scale.x)
     },
-    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused) {
+    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused, azimuth, hands) {
       if (paused && !repaint) return rotation
       repaint = !paused
       const decor = [clay.paint,clay.innerPaint,clay.outerPattern,clay.innerPattern]
-      if (clay.section !== section || decor.some((row,j)=>row.some((v,i)=>v!==bands[j][i]))) {
+      if (marks!==clay.marks || clay.section !== section || decor.some((row,j)=>row.some((v,i)=>v!==bands[j][i]))) {
         bands = decor.map(row=>row.slice())
+        marks=clay.marks
         section = clay.section
-        pot.update(section, clay, body)
+        foot = clay.foot
+        profile = clay.profile
+        pot.update(profile, clay, body)
+      } else if (foot !== clay.foot) {
+        foot = clay.foot
+        profile = clay.profile
+        pot.update(profile, clay, body, null, true)
       }
       const slice = surface === 'Inside' && angleDegrees < 65 && !cut && !clay.failure && clay.open === 1
       edges.visible = slice
@@ -385,15 +430,18 @@ export function studio(clay) {
         for (const edge of edges.children) {
           const vertices = edge.geometry.attributes.position
           for (let j=0; j<vertices.count; j++) {
-            const offset = clay.sectionOffset(j)
-            const radius = section[j][0]
+            const offset = clay.sectionOffset(Math.max(0,j-n))
+            const band=bandIndex(j-n)
+            const a=sector(edge.scale.x*Math.PI/2-rotation)
+            const radius=band>0 && band<64 ? radiusAt(clay,band,a,j-n>80) : profile[j][0]
             const half = Math.sqrt(Math.max(0,radius**2-(offset*Math.sin(rotation))**2))
-            vertices.setXYZ(j,half + edge.scale.x*offset*Math.cos(rotation),section[j][1],0)
+            vertices.setXYZ(j,half + edge.scale.x*offset*Math.cos(rotation),clay.underside[j]?.[a] ?? profile[j][1],0)
           }
           vertices.needsUpdate = true
         }
       }
       edges.scale.setScalar(clay.scale)
+      edges.position.y=-clay.bottom*clay.scale
       pot.mesh.material.clippingPlanes = guide.material.clippingPlanes = slice ? cutaway : null
       const scale = clay.scale
       pot.mesh.scale.setScalar(scale)
@@ -405,10 +453,13 @@ export function studio(clay) {
       height = T.MathUtils.damp(height, clay.height * scale, 9, dt)
       pot.mesh.material.roughness = .61 - .3 * moisture - .16 * (clay.water - .4)
       const t = T.MathUtils.clamp((height - 1) / 1.8, 0, 1)
-      elevation = T.MathUtils.damp(elevation, angleDegrees, 10, dt)
+      const trim = cut?.trim
+      const turn = trim ? T.MathUtils.smoothstep(trim.flip,0,1) : 0
+      elevation = T.MathUtils.damp(elevation, T.MathUtils.lerp(angleDegrees,62,turn), 10, dt)
       const angle = T.MathUtils.degToRad(elevation)
-      const distance = (8.6 + 2.65*t + Math.max(0, Math.sin(angle)-.55)*2.6) * Math.max(1, (cut ? 1.68 : 1.85) / camera.aspect)
-      const target = .56 * Math.max(height, 1) - .58
+      const normalDistance = (8.6 + 2.65*t + Math.max(0, Math.sin(angle)-.55)*2.6) * Math.max(1, (cut ? 1.68 : 1.85) / camera.aspect)
+      const distance = T.MathUtils.lerp(normalDistance,6.4*Math.max(.75,scale)*Math.max(1,1.68/camera.aspect),turn)
+      const target = T.MathUtils.lerp(.56*Math.max(height,1)-.58,height-.42*scale,turn)
       camera.position.set(0, target + Math.sin(angle)*distance, Math.cos(angle)*distance)
       camera.lookAt(0, target, 0)
       const {r, y, gauge, offset = 0} = clay.contact
@@ -433,15 +484,52 @@ export function studio(clay) {
       tips[0].scale.setScalar(1+.65*input.left)
       tips[1].scale.setScalar(1+.65*input.right)
       wheel.rotation.y = rotation
-      pot.mesh.rotation.y = wheel.rotation.y
+      pot.mesh.rotation.set(turn*Math.PI, rotation, 0, 'YXZ')
       wire.visible = !!cut && cut.progress < 1
       if (cut) {
-        wire.position.set(0, .016, (cut.progress * 2 - 1) * (scale + .16))
+        wire.position.set(0, cut.height*scale, (cut.progress * 2 - 1) * (scale + .16))
         insideGuide.visible = false
       }
       guide.visible = tips[0].visible = tips[1].visible = !cut && !clay.failure
-      pot.mesh.position.y = cut ? .11 * cut.lift : 0
-      placeTools(clay,rotation,cut,tool,input,pigment,surface,angleDegrees)
+      pot.mesh.position.y = (cut ? .11 * cut.lift : 0)-clay.bottom*scale
+      placeTools(clay,rotation,cut,tool,input,pigment,surface,angleDegrees,azimuth)
+      if (!cut && tool!=='Hands' && !opening) guide.visible=tips[0].visible=tips[1].visible=false
+      rests.forEach((ring,i)=>{
+        ring.visible=!!hands && !cut && !clay.failure
+        if (!ring.visible) return
+        guide.visible=tips[0].visible=tips[1].visible=false
+        const b=Math.round(64*(i ? hands.outside : hands.inside))
+        const [r,y]=clay.section[i ? 6+b : 154-b]
+        const shift=scale*clay.ringOffset(b,!i)
+        ring.position.set(shift*Math.cos(rotation),y*scale,-shift*Math.sin(rotation))
+        ring.scale.setScalar(scale*r)
+        ring.material.opacity=.48+.52*(i ? input.right : input.left)
+      })
+      cutter.visible = !!trim?.ready
+      if (trim) {
+        // Lift above the wheel while rotating about the vessel midpoint.
+        const h = scale*clay.height
+        const arc = Math.sin(turn*Math.PI)
+        const shift = turn*scale*(trim.offset-clay.ringOffset(0))
+        pot.mesh.position.y = (.11-clay.bottom*scale)*(1-turn)+h*(1-Math.cos(turn*Math.PI))/2+1.52*scale*arc
+        pot.mesh.position.x = shift*Math.cos(rotation)-h*arc*Math.sin(rotation)/2
+        pot.mesh.position.z = -shift*Math.sin(rotation)-h*arc*Math.cos(rotation)/2
+        if (turn===1) {
+          const x = trim.offset*scale*Math.cos(rotation)
+          const z = -trim.offset*scale*Math.sin(rotation)
+          const y = h-trim.depth*scale
+          const radius = (trim.offset ? .78 : Math.max(.012,trim.radius))*scale
+          axis.visible = !trim.ready
+          axis.position.y = h+.015
+          guide.visible = !trim.ready
+          guide.scale.set(radius,radius,1)
+          guide.position.set(x,trim.offset ? h+.012 : y+.012,z)
+          guide.material.color.set(trim.floorMM<3 ? '#ff522c' : '#ffdd8d')
+          cutter.position.set(radius*Math.cos(trim.angle),y+.025+.12*(1-trim.pressure),radius*Math.sin(trim.angle))
+          cutter.rotation.set(Math.PI/2,-trim.angle,.70,'YZX')
+          cutter.scale.setScalar(.78*scale)
+        }
+      }
       renderer.render(scene,camera)
       return wheel.rotation.y
     }
