@@ -19,20 +19,14 @@ export function fit(lower,upper) {
 
 const count=72
 const clamp=x=>Math.max(0,Math.min(1,x))
-export class Join {
+export class Bond {
+  gap=0
   stage=0
   turn=0
   seated=0
   release=false
   damage=0
   rows=Array.from({length:5},()=>new Float32Array(count))
-  constructor(lower,upper) {
-    const error=fit(lower,upper)
-    if (error) throw Error(error)
-    this.lower=lower
-    this.upper=upper
-    this.gap=Math.abs(lower.section[70][0]-upper.section[6][0])
-  }
   get progress() {
     if (this.stage===5) return 1
     if (this.stage===3) return this.seated
@@ -76,6 +70,17 @@ export class Join {
       this.release=true
     }
     return force
+  }
+}
+
+export class Join extends Bond {
+  constructor(lower,upper) {
+    super()
+    const error=fit(lower,upper)
+    if (error) throw Error(error)
+    this.lower=lower
+    this.upper=upper
+    this.gap=Math.abs(lower.section[70][0]-upper.section[6][0])
   }
   finish() {
     if (this.stage!==5) throw Error('Finish smoothing the seam first.')

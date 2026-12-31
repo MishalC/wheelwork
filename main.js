@@ -508,7 +508,9 @@ let prev = 0, last = {}, held = [], lastInput = 0
 function shortcuts(pad, dt, paused) {
   const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
   const tapped = i => down[i] && !held[i]
-  if (document.hasFocus() && ui.joining.open) {
+  if (document.hasFocus() && ui.bench.open) {
+    finish.bench.shortcuts(tapped)
+  } else if (document.hasFocus() && ui.joining.open) {
     if (tapped(1)) ui.joining.close()
     else if (tapped(2)) ui.joinReset.click()
     else if (tapped(0) && !ui.joinSave.hidden) ui.joinSave.click()
@@ -536,10 +538,14 @@ function shortcuts(pad, dt, paused) {
   } else if (document.hasFocus() && ui.gallery.open) {
     if (tapped(1)) ui.gallery.close()
     else if (tapped(0)) ui.newLump.click()
-    else if (tapped(12) || tapped(13) || tapped(2) || tapped(3) || tapped(5)) {
+    else if (tapped(12) || tapped(13) || tapped(2) || tapped(3) || tapped(4) || tapped(5)) {
       const pieces = [...ui.pieces.querySelectorAll('.actions button:first-child')]
       const selected = pieces.find(btn=>btn === document.activeElement) ?? pieces[0]
-      if (tapped(5)) {
+      if (tapped(4)) {
+        const edit=selected?.parentElement.querySelector('[data-bench]')
+        if (edit) edit.click()
+        else ui.pairHint.textContent='Choose an unfired piece to add attachments.'
+      } else if (tapped(5)) {
         const join=selected?.parentElement.querySelector('[data-join]')
         if (join) join.click()
         else ui.pairHint.textContent='Choose an unfired split piece to join.'
@@ -623,7 +629,7 @@ view.animate(time => {
   }
   if (ui.kiln.open && keys.has('KeyD')) buttons.right = .55
   const kilnForce = document.hasFocus() && !document.hidden ?
-    ui.joining.open ? finish.joinControl(dt,buttons) : ui.kiln.open ? finish.control(dt,buttons) : 0 : 0
+    ui.bench.open ? finish.bench.tick(dt,buttons,pad) : ui.joining.open ? finish.joinControl(dt,buttons) : ui.kiln.open ? finish.control(dt,buttons) : 0 : 0
   const thumbs=touch.enabled && !paused && !finish.wire ? touch.input() : null
   const input = paused ? {left: 0, right: 0, lift: 0} : drag ? mouseInput() : thumbs ?? buttons
   if (!paused && !finish.wire) {
@@ -654,8 +660,8 @@ view.animate(time => {
   finish.afterRender()
   vibrate(pad, time, {
     contacts,
-    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
-    tool: ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
+    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
+    tool: ui.bench.open || ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right
   })
 })

@@ -1,3 +1,4 @@
+import { contacts } from './parts.js'
 // Game-scale thermal model. Each band exchanges heat with the kiln at a
 // rate set by its wall thickness. Thick bands dry and change temperature
 // slowly. Stress concentrations at a groove amplify thermal differences.
@@ -14,13 +15,15 @@ export function coatsAt(recipe,height) {
 
 function thermalModel(clay, recipe) {
   const bottom=clay.bottom
+  const joints=(clay.parts ?? []).flatMap(p=>contacts(p).map(i=>({i,p})))
   const bands = clay.mean.map((_,i) => {
     const [r,y] = clay.section[6+i]
     const bore = clay.section[154-i][0]
     const mm = (Math.max(.002,r-bore-clay.wallVariation(r-bore)-clay.maxCuts[i]))*100*clay.scale
     const cut = (clay.innerCut[i]+clay.outerCut[i]+clay.maxCuts[i])*100*clay.scale
     const coats = coatsAt(recipe,(y-bottom)/(clay.height-bottom))
-    return {mm, cut, y, coats, temp:20, water:clay.water+.025*coats}
+    const part=joints.find(j=>j.i===i)?.p
+    return {part,mm, cut, y, coats, temp:20, water:clay.water+.025*coats}
   })
   let peak = {stress:0}
   return function sample(label,kiln) {
@@ -41,9 +44,10 @@ function thermalModel(clay, recipe) {
       const notch = b.cut/Math.max(b.mm,1)
       const strain = .35*clay.lean[i] + .09*Math.max(0,clay.strain[i])
       const seam=clay.seam?.band===i ? (1-clay.seam.strength)*1.12 : 0
-      const stress = seam + (thermal+steam+contraction+strain)*(1+.78*notch) + .29*notch + Math.max(0,6-b.mm)*.085
+      const socket=b.part ? (1-b.part.strength)*1.25+.04*b.part.reach : 0
+      const stress = socket + seam + (thermal+steam+contraction+strain)*(1+.78*notch) + .29*notch + Math.max(0,6-b.mm)*.085
       if (stress <= peak.stress) continue
-      const cause = seam>.25 ? 'Weak join' : notch>.36 ? 'Deep carving' : steam>thermal ? 'Trapped moisture' :
+      const cause = socket>.25 ? 'Weak '+b.part.kind.toLowerCase()+' joint' : seam>.25 ? 'Weak join' : notch>.36 ? 'Deep carving' : steam>thermal ? 'Trapped moisture' :
         uneven>6 ? 'Uneven wall thickness' : 'Thermal shock'
       peak = {stress,band:i,phase:label,cause,mm:b.mm,at:b.y*clay.scale*10}
     }

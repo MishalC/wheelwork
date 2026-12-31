@@ -218,11 +218,37 @@
     <small>Bhoomi</small>
     <h2>My shelf</h2>
     <p>Saved in this browser on this device. Export a GLB for a separate 3D copy.</p>
-    <p id="shelfPad" hidden>↕ Choose · R1 Pair halves · △ Rework · □ Glaze or inspect · ○ Back</p>
+    <p id="shelfPad" hidden>↕ Choose · L1 Handle / spout · R1 Pair halves · △ Rework · □ Glaze or inspect · ○ Back</p>
     <p id="pairHint" role="status"></p>
     <div id="pieces"></div>
     <p role="status" id="shelfStatus"></p>
     <button class="primary" id="newLump">Start a new lump <span id="lumpKey"></span></button>
+  </dialog>
+  <dialog id="bench" aria-labelledby="partTitle">
+    <form method="dialog"><button aria-label="Cancel attachment">✕</button></form>
+    <small>Attachment studio</small>
+    <h2 id="partTitle"></h2>
+    <div class="benchGrid">
+      <div class="partModel"><canvas id="partView" width="600" height="600" aria-label="3D preview"></canvas><canvas id="partOverlay" width="600" height="600"></canvas></div>
+      <div>
+        <div id="partShape">
+          <div class="actions"><button id="handleType">Handle</button><button id="spoutType">Spout</button></div>
+          <label>Reach<input id="partreach" type="range"></label>
+          <label>Rise<input id="partrise" type="range"></label>
+          <label>Bend<input id="partbend" type="range"></label>
+          <label>Placement<input id="partmount" type="range"></label>
+          <label>Thickness<input id="partsize" type="range"></label>
+        </div>
+        <div id="partWork" hidden>
+          <progress id="partProgress" max="1"></progress>
+          <strong id="partReadout"></strong>
+          <button class="primary" id="partHold">Hold to work</button>
+        </div>
+        <p id="partGuide"></p>
+        <div class="actions"><button class="primary" id="partNext">Score &amp; attach</button><button id="partReset" hidden>Reshape · □</button></div>
+        <div id="partError" role="alert"></div>
+      </div>
+    </div>
   </dialog>
   <dialog id="joining" aria-labelledby="joinTitle">
     <form method="dialog"><button aria-label="Cancel join">✕</button></form>

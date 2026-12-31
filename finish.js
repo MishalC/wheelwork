@@ -1,3 +1,4 @@
+import { workbench } from './workbench.js'
 import { Join, edge, fit, drawJoin } from './join.js'
 import { splitBody, slab } from './split.js'
 import { Trim } from './trim.js'
@@ -55,6 +56,7 @@ export class Wire {
 const prefix = 'wheelwork.piece.v1.'
 function dimensions(c, finish) {
   if (finish) return (c.actualHeight*c.scale*9).toFixed(1) + ' cm tall · ' + finish.glaze + ' · ' + finish.coats + (finish.coats === 1 ? ' coat' : ' coats')
+  if (c.parts?.length) return (c.actualHeight*c.scale*10).toFixed(1)+' cm body · '+c.parts.map(p=>p.kind+' '+Math.round(p.strength*100)+'% bond').join(' · ')
   return (c.actualHeight * c.scale * 10).toFixed(1) + ' cm tall · ' + c.grams + ' g'
 }
 
@@ -595,6 +597,16 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     ui.joinReading.classList.toggle('over',done ? j.strength<.75 : !seat && force>.68)
     return force*(seat ? .75 : .5+.2*Math.cos(j.turn*2))
   }
+  const bench=workbench(ui,view,colors,(piece,body,name)=>{
+    const preview=document.createElement('canvas')
+    preview.width=preview.height=320
+    view.previewGlaze(piece,colors[body],null,20,preview)
+    localStorage.setItem(prefix+Date.now(),JSON.stringify({
+      name:name+' · '+body,body,clay:pack(piece),image:thumbnail(preview)
+    }))
+    showShelf()
+    ui.shelfStatus.textContent='New copy saved. Choose Handle / spout to edit or add the other part.'
+  })
   function showShelf() {
     clearPair()
     ui.pieces.replaceChildren()
@@ -627,13 +639,17 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
           }
           button(item.finish ? 'Inspect' : 'Glaze & fire', () => kiln(item, clay))
           if (!item.finish) {
+            const edit=button('Handle / spout',()=>bench.open(clay,item.body))
+            edit.dataset.bench='yes'
+          }
+          if (!item.finish && !clay.parts?.length) {
             const rework=button(clay.fixedSection ? 'Rework on wheel' : 'Open copy', () => {
               openCopy(restore(item.clay), item.body, item.name)
               ui.gallery.close()
             })
             rework.dataset.rework='yes'
           }
-          if (!item.finish && edge(clay)) {
+          if (!item.finish && !clay.parts?.length && edge(clay)) {
             const join=button('Join · '+edge(clay),()=>selectHalf(clay,item,join))
             join.dataset.join='yes'
           }
@@ -699,7 +715,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     ui.gallery.close()
   }
   return {
-    joinControl,
+    bench, joinControl,
     control(dt,input) { return controlKiln?.(dt,input) ?? 0 },
     get wire() { return wire },
     begin, cancel,

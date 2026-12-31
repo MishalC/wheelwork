@@ -1,3 +1,4 @@
+import { fitting, bore } from './fittings.js'
 import { sectors, sector, motif, radiusAt } from './surface.js'
 import { loop, modelingTools } from './tools.js'
 import { coatsAt } from './kiln.js'
@@ -140,6 +141,27 @@ function clayMesh(piece) {
     if (!footOnly) geometry.computeBoundingSphere()
   }
   update(section)
+  let original
+  function fitParts(c,body,finish) {
+    for(const child of [...mesh.children]) if (child.userData.fitting) {
+      mesh.remove(child)
+      child.geometry.dispose()
+      child.material.dispose()
+    }
+    if(original) {
+      geometry.index.array.set(original.array)
+      geometry.index.needsUpdate=true
+    }
+    for(const p of c.parts ?? []) {
+      if (p.kind==='Spout') {
+        original ??= geometry.index.clone()
+        bore(c,p,geometry,original)
+      }
+      const part=fitting(c,p,body,finish,finish && glazes[finish.glaze])
+      part.userData.fitting=true
+      mesh.add(part)
+    }
+  }
   function dispose() {
     mesh.traverse(child=>{
       child.geometry.dispose()
@@ -147,7 +169,7 @@ function clayMesh(piece) {
       child.material.dispose()
     })
   }
-  return { mesh, update, dispose }
+  return { mesh, update, dispose, fitParts }
 }
 
 function texture(size, paint) {
@@ -248,6 +270,7 @@ export async function exportPot(clay, color, name, finish) {
   const mesh = pot.mesh
   mesh.name = name
   pot.update(clay.profile, clay, color, finish)
+  pot.fitParts(clay,color,finish)
   mesh.scale.setScalar(.1 * clay.scale * (finish ? .9 : 1))
   mesh.position.y=-clay.bottom*mesh.scale.y
   mesh.updateMatrixWorld()
@@ -359,27 +382,37 @@ export function studio(clay) {
   const ray = new T.Raycaster()
   let section, body, bands, foot, profile, marks
   let elevation = 35
+  let workSample
   let halves
   let height = clay.height
   return {
     canvas,
-    previewGlaze(piece, color, finish, elevation, output, dipping=false) {
+    endWorkbench() {
+      workSample?.dispose()
+      workSample=null
+    },
+    previewGlaze(piece, color, finish, elevation, output, dipping=false, work=null) {
       const preview = new T.Scene()
       let camera = new T.PerspectiveCamera(32,canvas.width/canvas.height,.01,60)
-      const sample = clayMesh(piece)
+      const sample = work && workSample || clayMesh(piece)
       try {
-        sample.update(piece.profile,piece,color,finish)
+        if (!work || !workSample) sample.update(piece.profile,piece,color,finish)
+        if (work) workSample=sample
+        sample.fitParts(piece,color,finish)
+        if (work) sample.mesh.getObjectByName(work.kind).position.x=work.shift
+        sample.mesh.rotation.y=work?.angle ?? 0
+        sample.mesh.updateMatrixWorld()
         preview.add(sample.mesh,key.clone(),rim.clone(),new T.HemisphereLight(0xfff5eb,0x9e7864,1.3))
-        const sphere = sample.mesh.geometry.boundingSphere
+        const sphere = piece.parts?.length ? new T.Box3().setFromObject(sample.mesh,true).getBoundingSphere(new T.Sphere()) : sample.mesh.geometry.boundingSphere
         const distance = sphere.radius*4.2*Math.max(1,1/camera.aspect)
         const theta = T.MathUtils.degToRad(elevation)
-        camera.position.set(0,sphere.center.y+Math.sin(theta)*distance,Math.cos(theta)*distance)
+        camera.position.set(sphere.center.x,sphere.center.y+Math.sin(theta)*distance,sphere.center.z+Math.cos(theta)*distance)
         camera.lookAt(sphere.center)
         // A side-on orthographic view maps immersion directly to the
         // measured height of this pot, including the trimmed foot.
         let fraction
         if (dipping) {
-          const span = Math.max(2.22*piece.actualHeight,2.12*sphere.radius)
+          const span = Math.max(2.22*piece.actualHeight,2.12*(sphere.radius+Math.abs(sphere.center.x)))
           const half=span/2, aspect=canvas.width/canvas.height
           const w=half*Math.max(1,aspect), h=half*Math.max(1,1/aspect)
           camera=new T.OrthographicCamera(-w,w,h,-h,.01,60)
@@ -394,9 +427,13 @@ export function studio(clay) {
         if (dipping) ctx.clearRect(0,0,output.width,output.height)
         else ctx.fillRect(0,0,output.width,output.height)
         ctx.drawImage(canvas,(canvas.width-size)/2,(canvas.height-size)/2,size,size,0,0,output.width,output.height)
+        if(work) return work.sites.map(([x,y])=>{
+          const point=new T.Vector3(x,y,0).applyMatrix4(sample.mesh.matrixWorld).project(camera)
+          return [(1+point.x*canvas.width/size)*output.width/2,(1-point.y*canvas.height/size)*output.height/2]
+        })
         return fraction
       } finally {
-        sample.dispose()
+        if (!work) sample.dispose()
       }
     },
     adapt(fps) {

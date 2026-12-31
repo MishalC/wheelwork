@@ -101,6 +101,16 @@ To trim, choose Flip & trim before saving. Match trigger pressure to center the 
 
 Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Bhoomi save.
 
+## Make handles and spouts
+
+Finish throwing, trimming and any body joins first. Save the pot. On the shelf, highlight an unfired piece with the D-pad and press L1 or select **Handle / spout**. The studio works on a copy.
+
+- L1 or R1 switches between a handle and a hollow spout. Move the left stick sideways for reach and vertically for rise. The right stick controls bend and placement. L2 thins the clay and R2 thickens it.
+- Press Cross to separate the attachment from the pot. Use R2 at about 60% to score the vessel, score the attachment and apply slip. Release after each step. Match L2 and R2 and pull the left stick down to seat the part. Release, then use R2 for the rib pass.
+- Inspect the bond, then press Cross to save. Square returns to shaping and Circle cancels. Mouse and touch players can use the sliders and hold button.
+- To make a teapot, reopen the handled copy and add the spout. One part of each kind fits on opposite sides. Each can be reshaped and reattached. Weak joints can crack in the kiln. Attachments receive glaze and export as separate meshes in the same GLB. The spout has a bore, without liquid simulation.
+- Copies with attachments stay off the throwing wheel. Rework the original if you want to change the body.
+
 ## Join two unfired halves
 
 Open the shelf with Options while using Hands. Use D-pad up or down to highlight a split piece, press R1, then highlight the opposite half and press R1 again. You can also use the Join buttons. Select the same clay body and scale. If the edges differ too much, reshape the lower rim first. The temporary upper base comes off automatically.
