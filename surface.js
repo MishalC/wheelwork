@@ -71,3 +71,22 @@ export function radiusAt(c,b,i,inside) {
   const ratio=Math.min(1,(rim-bore-.002)/Math.max(.0001,cell[2]+cell[3]))
   return inside ? bore+cell[3]*ratio : rim-cell[2]*ratio
 }
+
+// Both fingertips oppose each other at the +X side of the wheel. The
+// material rotates beneath them. Include surface cuts and bore eccentricity.
+export function handContacts(clay, hands, angle, input, active) {
+  const a = sector(Math.PI/2-angle)
+  const projection = Math.cos(angle)
+  function thickness(b) {
+    const wall = radiusAt(clay,b,a,false) - radiusAt(clay,b,a,true)
+    return wall + (clay.ringOffset(b)-clay.ringOffset(b,true))*projection
+  }
+  function sample(height, pressure) {
+    const band = height*64
+    const i = Math.min(63, Math.floor(band))
+    const low = thickness(i)
+    const mm = Math.max(0, low+(thickness(i+1)-low)*(band-i))*clay.scale*100
+    return { pressure:active ? pressure : 0, mm, thin:mm<5 }
+  }
+  return { left:sample(hands.inside,input.left), right:sample(hands.outside,input.right) }
+}

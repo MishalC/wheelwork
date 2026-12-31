@@ -48,6 +48,8 @@ Enable **Controls → Two-hand throwing**. Center and open normally. Once the po
 
 Release the shoulders for normal camera and wheel controls. In this mode, L3 wets the hands and R3 switches to the rib. Use the Clay menu for weight. The browser remembers the setting locally.
 
+Each hand reads pressure and wall thickness at its own height as the pot turns, including carved areas. Look for millimeters next to L2 and R2. A red guide and a pulse under the pressing hand warn below 5 mm. The pulse speeds up below 3 mm. These are game thresholds. Ease off the indicated trigger and move the hand.
+
 ## Shapes and tools
 
 Choose Lump to throw from scratch, or Cup, Bowl, Vase or Plate for an opened starting form. Reset keeps the selected weight. Switching forms starts a new piece and is undoable. The weight selector changes the whole piece in 250 g steps. Lump supports 0.5–5 kg. Each blank has its own upper limit so it fits on the wheel. The simulator assumes a wet density of 1.8 kg per liter. Scaling changes the physical dimensions and resistance while keeping the same proportions.
@@ -79,9 +81,13 @@ To trim, choose Flip & trim before saving. Match trigger pressure to center the 
 
 Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Wheelwork save.
 
-On the shelf choose a piece with the D-pad and press Square for Glaze & fire. Choose a glaze with left/right, set a depth limit with L1/R1 and a firing schedule with up/down. Cross starts dipping. Push the left stick down to immerse the piece, then pull up until clear. Each coat retains the depth you reached. Repeat up to three times or press Triangle to rinse.
+## Glazing and firing
 
-Press Square to load the kiln. Squeeze R2 halfway to dry and heat the pot. Release near 1180 °C, then use R2 to heat and L2 to vent as needed to stay within 1145–1215 °C. Let the piece cool naturally or use L2 to accelerate cooling at the risk of cracking. Keyboard controls are S/W for immersion and withdrawal, D/A for heat and vent. Hold the corresponding on-screen buttons for mouse control.
+On the shelf choose a piece with the D-pad and press Square for Glaze & fire. Choose a glaze with left/right, set a depth limit with L1/R1 and a firing schedule with up/down. The tiles explain the finishes. Press R2 to compare the next coat against the actual piece. A preview never adds glaze or changes kiln risk.
+
+Cross starts dipping. Push the left stick down to immerse the rim, then pull up until clear. The pot picks up a coat down to the deepest point you reached. Try a full dip followed by a shallow dip to build up color near the rim. Apply up to three coats of the same glaze. Triangle rinses them off so you can change colors.
+
+Press Square to load the kiln. Follow the highlighted step and action. During Dry and Heat the meter shows R2 pressure. Aim for the green zone near halfway. During Hold the meter switches to temperature. Release near 1180 °C, then use R2 to heat and L2 to vent as needed to stay within 1145–1215 °C. Let the piece cool naturally or use L2 to accelerate cooling at the risk of cracking. Keyboard controls are S/W for immersion and withdrawal, D/A for heat and vent. Hold the corresponding on-screen buttons for mouse control.
 
 The game uses a simplified single firing. Each ring heats and cools according to the thickness at its deepest cut. Moisture, uneven heating, carved grooves, lean, stretching and glaze thickness contribute to stress. If peak stress reaches the failure threshold, a visible crack appears at the weakest band. The result shows the cause and the height above the original foot. Firing uses a fixed 10% linear shrinkage. Glaze color affects appearance, while coat count and dip depth affect firing. Temperatures and times are gameplay parameters.
 
@@ -93,7 +99,9 @@ Standard controls and analog pressure use the Gamepad API. The browser may provi
 
 1. Plug in a USB data cable, or unplug it and pair over Bluetooth. With the controller off, hold Create + PS until the light flashes. Select Wireless Controller or DualSense in Windows or macOS Bluetooth settings.
 2. Focus the game and press a controller button. In Controls, choose Connect DualSense and allow the controller in the browser picker. The game detects USB or Bluetooth from the device's output reports.
-3. Select Test rumble. Enable Adaptive triggers if desired. Disconnect in Controls before switching connection types. Reconnect after refreshing the page.
+3. Enable Adaptive triggers for resistance. Use Test left and Test right to check each grip and trigger separately. Test rumble checks both motors together. Disconnect in Controls before switching connection types. Reconnect after refreshing the page.
+
+Two-hand mode sends pressure-dependent resistance to L2 and R2 separately over WebHID. Direct rumble uses the left and right compatible vibration channels. The wheel adds a shared background vibration, which you can mute using the Wheel slider. Browser Gamepad fallback exposes strong and weak vibration and may blend them depending on the driver.
 
 If the picker is empty or output fails, close other games and controller software such as Steam or DS4Windows. Check site permissions for HID devices, then reconnect. Try USB if wireless output is unavailable. Compatibility depends on the controller firmware, operating system and browser. The game uses vibration motors and trigger resistance. Native audio-driven haptic waveforms are outside this build.
 

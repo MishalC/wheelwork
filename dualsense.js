@@ -1,11 +1,12 @@
 // Standard DualSense wired report 0x02. WebHID supplies the report ID
 // separately. Write motors and triggers together so they don't fight.
-export function usbReport(strong, weak, force) {
+export function usbReport(strong, weak, left, right = left) {
   const bytes = new Uint8Array(47)
   bytes[0] = 0x0f // compatible vibration, actuator selection, R2 and L2
   bytes[2] = Math.round(255 * weak)
   bytes[3] = Math.round(255 * strong)
-  for (const offset of [10, 21]) {
+  // The right trigger block precedes the left in both transports.
+  for (const [offset, force] of [[10,right],[21,left]]) {
     bytes[offset] = force ? 1 : 5
     bytes[offset+1] = force ? 40 : 0
     bytes[offset+2] = force
@@ -44,12 +45,13 @@ export function directMotor(device, onError) {
   if (!connection) throw Error('DualSense output not available')
   let sequence = 0
 
-  let strong = 0, weak = 0, force = 0, timer
+  let strong = 0, weak = 0, left = 0, right = 0, timer
   let queued, sending, failed = false
   function send() {
     if (failed) return
-    queued = usbReport(strong, weak, force)
-    if (!sending) sending = flush()
+    queued = usbReport(strong, weak, left, right)
+    // Merge this frame's rumble and trigger changes into a single report.
+    if (!sending) sending = Promise.resolve().then(flush)
     return sending
   }
   async function flush() {
@@ -69,15 +71,16 @@ export function directMotor(device, onError) {
   }
   function reset() {
     clearTimeout(timer)
-    strong = weak = force = 0
+    strong = weak = left = right = 0
     return send()
   }
   return {
     device, connection,
     reset,
-    resistance(value) {
-      if (value === force) return
-      force = value
+    resistance(l2, r2 = l2) {
+      if (l2 === left && r2 === right) return
+      left = l2
+      right = r2
       return send()
     },
     playEffect(type, effect) {

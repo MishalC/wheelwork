@@ -1,5 +1,5 @@
 import { directMotor, transport } from './dualsense.js'
-import { Rumble } from './rumble.js'
+import { Rumble, handCue } from './rumble.js'
 // Standard Gamepad mapping uses button 6 for L2, 7 for R2 and axis 1 for left Y.
 export function analog(value, deadzone = .055) {
   return Math.sign(value) * Math.max(0, Math.abs(value) - deadzone) / (1 - deadzone)
@@ -34,8 +34,9 @@ export function feedback(ui, getPad) {
     const policy = document.permissionsPolicy ?? document.featurePolicy
     if (!policy?.features?.().includes('hid') || policy.allowsFeature('hid')) hid = navigator.hid
   } catch {}
-  function resistance(force) {
-    direct?.resistance(ui.triggers.checked ? force : 0)
+  function resistance(left, right = left) {
+    if (ui.triggers.checked) direct?.resistance(left,right)
+    else direct?.resistance(0)
   }
   function clearDirect(message) {
     direct = null
@@ -94,9 +95,11 @@ export function feedback(ui, getPad) {
     } finally { toggle.disabled = false }
   }
   const rumble = new Rumble()
-  let testUntil = 0
+  let testUntil = 0, testTimer, cues
   function stop() {
+    clearTimeout(testTimer)
     testUntil = 0
+    cues = null
     const active = rumble.last
     rumble.stop()
     if (active !== direct) direct?.reset()
@@ -114,13 +117,21 @@ export function feedback(ui, getPad) {
     }
     slider.oninput()
   }
-  ui.testRumble.onclick = () => {
+  function test(left,right) {
     const motor = direct ?? getPad()?.vibrationActuator
     if (!motor?.playEffect) return
     rumble.failed = false
-    testUntil = performance.now() + 400
-    rumble.play(motor, { strongMagnitude: .8, weakMagnitude: .6 }, 400)
+    const duration = left && right ? 400 : 850
+    clearTimeout(testTimer)
+    testUntil = performance.now() + duration
+    resistance(left && !right ? 85 : 0, right && !left ? 85 : 0)
+    rumble.play(motor, { strongMagnitude:left ? .8 : 0, weakMagnitude:right ? .6 : 0 }, duration)
+    testTimer = setTimeout(stop, duration)
   }
+  ui.testRumble.onclick = () => test(true,true)
+  ui.testLeft.onclick = () => test(true,false)
+  ui.testRight.onclick = () => test(false,true)
+  ui.controls.addEventListener('close',stop)
   return (pad, time, state) => {
     const motor = direct ?? pad?.vibrationActuator
     const canPlay = !!motor?.playEffect
@@ -128,15 +139,23 @@ export function feedback(ui, getPad) {
       !pad ? 'Press a controller button to connect.' :
       !canPlay || rumble.failed ? 'Connect your DualSense below.' : 'Browser rumble available'
     if (ui.rumbleStatus.textContent !== message) ui.rumbleStatus.textContent = message
-    ui.testRumble.disabled = !canPlay
+    ui.testRumble.disabled = ui.testLeft.disabled = ui.testRight.disabled = !canPlay
     if (time < testUntil && canPlay) return
     if (state.paused) {
+      cues = null
       if (rumble.last) stop()
       else resistance(0)
       return
     }
-    const load = state.pressure * (.3 + .7 * Math.min(1, state.gauge / .42))
-    resistance(direct && state.pressure ? 30 + 5 * Math.round(load * 18) : 0)
-    rumble.update(motor, time, state, ui.wheelMix.value / 100, ui.clayMix.value / 100)
+    cues = state.contacts && {
+      left:handCue(state.contacts.left,time,cues?.left),
+      right:handCue(state.contacts.right,time,cues?.right)
+    }
+    rumble.update(motor, time, {...state,cues}, ui.wheelMix.value / 100, ui.clayMix.value / 100)
+    if (cues) resistance(cues.left.force,cues.right.force)
+    else {
+      const load = state.pressure * (.3 + .7 * Math.min(1, state.gauge / .42))
+      resistance(state.pressure ? 30 + 5 * Math.round(load * 18) : 0)
+    }
   }
 }

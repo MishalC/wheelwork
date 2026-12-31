@@ -1,7 +1,7 @@
 import { Trim } from './trim.js'
 import { Clay } from './clay.js'
 import { analog } from './controller.js'
-import { Kiln } from './kiln.js'
+import { Kiln, kilnGuide, addCoat, glazeNotes } from './kiln.js'
 import { pack, restore } from './updates.js'
 import { exportPot, glazes } from './studio.js'
 
@@ -175,7 +175,17 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     ui.pieceName.select()
   }
 
-  for (const name of Object.keys(glazes)) ui.glaze.add(new Option(name,name))
+  for (const [name,color] of Object.entries(glazes)) {
+    ui.glaze.add(new Option(name,name))
+    const tile=document.createElement('button')
+    tile.textContent=name
+    tile.style.setProperty('--glaze',color ?? '#d9e2df')
+    tile.onclick=()=>{
+      ui.glaze.value=name
+      ui.glaze.onchange()
+    }
+    ui.glazeTiles.append(tile)
+  }
   let controlKiln, heldControl = 0
   for (const [button,value] of [[ui.decrease,-1],[ui.increase,1]]) {
     button.onpointerdown = e => {
@@ -193,10 +203,13 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     ui.heat.hidden = true
     ui.kilnStage.textContent = item.finish ? 'Kiln result' : 'Glaze studio'
     let recipe = item.finish
+    let testing = false
+    ui.kiln.classList.toggle('choosing',!item.finish)
     ui.manual.hidden = true
     ui.viewAngle.hidden = false
     function preview() {
-      view.previewGlaze(clay,colors[item.body],recipe,+ui.elevation.value,ui.sample)
+      const trial=testing ? addCoat(recipe,ui.glaze.value,Number(ui.depth.value)) : recipe
+      view.previewGlaze(clay,colors[item.body],trial,+ui.elevation.value,ui.sample)
     }
     function result() {
       const peak = recipe.peak
@@ -208,19 +221,48 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     }
     function prepare() {
       const coats = recipe?.coats ?? 0
-      ui.glaze.disabled = ui.depth.disabled = coats>0
+      ui.glaze.disabled = coats>0
+      ui.depth.disabled = coats>=3
+      ui.tryCoat.disabled = coats>=3
+      ui.tryCoat.textContent = testing ? 'Back to my pot' : coats>=3 ? 'All coats applied' : 'Preview coat '+(coats+1)
+      ui.tryCoat.setAttribute('aria-pressed',String(testing))
+      ui.coatStatus.textContent = testing ? 'Preview only · Coat '+(coats+1) : coats ? coats+' of 3 coats' : 'Bare clay'
+      ui.glazeName.textContent = ui.glaze.value
+      ui.glazeHint.textContent = glazeNotes[ui.glaze.value]
+      for (const tile of ui.glazeTiles.children) {
+        tile.disabled=coats>0
+        tile.setAttribute('aria-pressed', String(tile.textContent===ui.glaze.value))
+      }
       ui.rinse.disabled = ui.fire.disabled = !coats
       ui.dip.disabled = coats>=3
       ui.dip.textContent = coats ? 'Dip again · '+coats+'/3' : 'Dip pot'
-      const wetness = Math.round(clay.water*100)+'% wetness. '
-      ui.firing.textContent = wetness + (coats ?
-        'Preview of '+coats+(coats===1?' coat. ':' coats. ')+'Slow firing gives thick or wet clay more time to dry.' :
-        'Choose a glaze and dip rim first. Rinse to start over.')
+      const depth=Math.round(Number(ui.depth.value)*100)
+      const range=coats>=3 ? 'Rinse to remove all coats.' :
+        'Dip up to '+depth+'% from the rim.'+(coats ? ' Rinse to change glaze.' : '')
+      const program={
+        Slow:'Slow gives thick or damp clay more time to dry.',
+        Standard:'Standard suits an even, dry wall.',
+        Fast:'Fast heats quickly and increases crack risk.'
+      }[ui.program.value]
+      ui.recipeHelp.textContent = range+' '+program
+      ui.firing.textContent = coats ?
+        'Each dip adds a coat. Thicker glaze increases stress as the pot cools.' :
+        'Glaze melts into a glassy surface in the kiln. Preview a coat or dip to apply it.'
       preview()
     }
     ui.elevation.onchange = preview
-    ui.rinse.onclick = () => { recipe = null; prepare() }
+    ui.glaze.onchange = ui.depth.onchange = () => { testing=true; prepare() }
+    ui.program.onchange = prepare
+    ui.tryCoat.onclick = () => { testing=!testing; prepare() }
+    ui.rinse.onclick = () => { testing=false; recipe = null; prepare() }
     function manual(active) {
+      ui.kiln.classList.toggle('choosing',!active)
+      if (testing) {
+        testing=false
+        preview()
+      }
+      ui.decrease.classList.remove('suggested')
+      ui.increase.classList.remove('suggested')
       ui.manual.hidden = !active
       ui.viewAngle.hidden = active
       ui.recipes.hidden = ui.fire.hidden = active
@@ -237,22 +279,32 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
       ui.kilnStage.textContent = 'Dip rim first'
       ui.decrease.textContent = 'Lift · W'
       ui.increase.textContent = 'Lower · S'
-      ui.guidance.textContent = 'Left stick ↓ to dip, ↑ to withdraw. Lift clear to keep the coat.'
+      const fraction=view.previewGlaze(clay,colors[item.body],recipe,0,ui.sample,true)
+      view.previewGlaze(clay,colors[item.body],addCoat(recipe,glaze,1),0,ui.wetCoat,true)
       ui.bath.style.setProperty('--liquid',glazes[glaze] ?? '#c5d9da')
-      ui.bath.style.setProperty('--line','100%')
       ui.bath.classList.add('dipping')
+      ui.heat.max=limit
+      function immersion() {
+        const lift=depth>=limit || (deepest>0 && depth<deepest)
+        const pad=!ui.kilnPad.hidden
+        ui.bath.style.setProperty('--offset',((depth-.5)*fraction*100)+'%')
+        ui.wetCoat.style.clipPath='inset(0 0 '+(50+(.5-deepest)*fraction*100)+'% 0)'
+        ui.decrease.classList.toggle('suggested',lift)
+        ui.increase.classList.toggle('suggested',!lift)
+        ui.guidance.textContent=lift ? (pad ? '↑ Lift the left stick' : 'Hold Lift')+' until the rim clears the glaze.' :
+          (pad ? '↓ Push the left stick down' : 'Hold Lower')+' to dip. Lift early for a narrower band.'
+        ui.heat.value=depth
+        ui.firing.textContent=glaze+' · '+Math.round(depth*100)+'% submerged · Coat reaches '+Math.round(deepest*100)+'%'
+      }
+      immersion()
       controlKiln = (dt,input)=>{
         const motion = heldControl || -input.lift
         depth = Math.max(0,Math.min(limit,depth+motion*dt*.68))
         deepest = Math.max(deepest,depth)
-        ui.bath.style.setProperty('--line',(1-depth)*100+'%')
-        ui.heat.value = depth
-        ui.firing.textContent = 'Depth '+Math.round(depth*100)+'% · Deepest '+Math.round(deepest*100)+'%'
+        immersion()
         if (!depth && motion<0) {
-          if (deepest>.005) {
-            const depths = [...(recipe?.depths ?? []),deepest]
-            recipe = {glaze,depths,depth:Math.max(...depths),coats:depths.length}
-          }
+          recipe=addCoat(recipe,glaze,deepest)
+          ui.heat.max=1
           ui.bath.classList.remove('dipping')
           ui.kilnStage.textContent = 'Glaze studio'
           manual(false)
@@ -266,22 +318,54 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
       manual(true)
       recipe.program = ui.program.value
       const firing = new Kiln(clay,recipe)
-      ui.decrease.textContent = 'Vent · A'
-      ui.increase.textContent = 'Heat · D'
+      ui.kiln.classList.add('running')
+      ui.heat.hidden = true
+      const phases = ['Drying','Heating','Soaking','Cooling']
+      const label = (el,value) => { if (el.textContent!==value) el.textContent=value }
+      function display(heat,vent) {
+        const {phase,temp,peak} = firing
+        const pad = !ui.kilnPad.hidden
+        const guide = kilnGuide(firing,heat,vent,pad)
+        const step = phases.indexOf(phase)
+        if (ui.kiln.dataset.phase!==phase) {
+          ui.kiln.dataset.phase=phase
+          ui.kilnStage.textContent = phase+' · '+recipe.program
+          Array.from(ui.kilnSteps.children).forEach((el,i)=>{
+            el.classList.toggle('done',i<step)
+            if (i===step) el.setAttribute('aria-current','step')
+            else el.removeAttribute('aria-current')
+          })
+        }
+        label(ui.kilnTemp,Math.round(temp)+' °C')
+        label(ui.kilnGoal,guide.goal)
+        const risk=peak.stress>=1 ? 'Crack risk reached' : peak.stress>=.8 ? 'High stress' : 'Peak stress'
+        label(ui.kilnRisk,risk+' · '+Math.round(peak.stress*100)+'%')
+        ui.kilnRisk.classList.toggle('danger',peak.stress>=.8)
+        ui.bath.style.setProperty('--glow',temp/1260)
+        ui.sample.style.filter = 'sepia('+temp/1700+') saturate('+(1+temp/700)+')'
+        label(ui.nextAction,guide.prompt)
+        label(ui.actionNote,guide.note)
+        label(ui.meterTitle,guide.meter)
+        const pos=Math.max(0,Math.min(1,guide.position))
+        label(ui.meterValue,guide.count!=null ? 'Hold · '+guide.count+' / 10' : Math.round(pos*100)+'%')
+        ui.kilnTrack.style.setProperty('--position',pos*100+'%')
+        label(ui.decrease,pad ? 'L2 · Vent' : 'A · Vent')
+        label(ui.increase,pad ? 'R2 · Heat' : 'D · Heat')
+        ui.decrease.classList.toggle('suggested',guide.action==='vent')
+        ui.increase.classList.toggle('suggested',guide.action==='heat')
+      }
+      display(0,0)
       controlKiln = (dt,input)=>{
         const heat = heldControl>0 ? .55 : input.right
         const vent = heldControl<0 ? .55 : input.left
         firing.advance(dt,heat,vent)
-        const {phase,temp,peak,soak} = firing
-        ui.kilnStage.textContent = phase+' · '+Math.round(temp)+' °C'
-        ui.bath.style.background = 'hsl(23 90% '+(91-temp*.04)+'%)'
-        ui.sample.style.filter = 'sepia('+temp/1300+') saturate('+(1+temp/400)+')'
-        ui.heat.value = temp/1260
-        ui.guidance.textContent = phase==='Soaking' ? 'Release at 1180 °C. Keep 1145–1215 °C with R2 heat or L2 vent. '+soak+'/10' :
-          phase==='Cooling' ? 'Let it cool. L2 vents faster and risks cracking. R2 slows cooling.' :
-          'Squeeze R2 halfway toward '+(phase==='Drying' ? '95' : '1180')+' °C. L2 vents heat. Full pressure heats faster.'
-        ui.firing.textContent = recipe.program+' · Peak stress '+Math.round(peak.stress*100)+'% of limit'
-        if (phase!=='Done') return .45*Math.max(heat,vent)
+        if (firing.phase!=='Done') {
+          display(heat,vent)
+          return .45*Math.max(heat,vent)
+        }
+        ui.kiln.classList.remove('running')
+        delete ui.kiln.dataset.phase
+        const {peak}=firing
         const crack = peak.stress>=1 ? peak.band : null
         recipe = {...recipe,peak,crack}
         controlKiln = null
@@ -304,6 +388,8 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
       }
     }
     ui.kiln.onclose = () => {
+      ui.kiln.classList.remove('running','choosing')
+      delete ui.kiln.dataset.phase
       controlKiln = null
       ui.bath.classList.remove('dipping')
       ui.sample.style.filter = ''

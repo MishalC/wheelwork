@@ -49,8 +49,8 @@
       <small id="detail">Opening</small>
       <div class="measurement"><span id="value">0</span> <span id="unit">%</span></div>
       <small>Pressure</small>
-      <div class="force"><span id="leftLabel">A</span><div><i id="left"></i></div></div>
-      <div class="force"><span id="rightLabel">D</span><div><i id="right"></i></div></div>
+      <div class="force"><span id="leftLabel">A</span><div><i id="left"></i></div><output id="leftGauge" hidden aria-label="Left hand wall thickness"></output></div>
+      <div class="force"><span id="rightLabel">D</span><div><i id="right"></i></div><output id="rightGauge" hidden aria-label="Right hand wall thickness"></output></div>
       <div class="speed">
         <label for="speed"><small>Wheel</small> <output id="rpm">45 RPM</output></label>
         <input type="range" aria-label="Wheel speed in RPM" id="speed" min="0" max="150" step="1" value="45">
@@ -113,13 +113,19 @@
     <small>Wheelwork</small>
     <h2>Throwing controls</h2>
     <p>Connect a DualSense and press a button in this window.</p>
-    <label><input type="checkbox" id="twoHands"> <strong>Two-hand throwing</strong> · DualSense</label>
+    <label class="twoHandSetting"><strong>Two-hand throwing</strong><input type="checkbox" role="switch" id="twoHands"></label>
     <p>After opening, hold L1 for the inside hand and R1 for the outside. Move each with its stick. L2 widens, R2 narrows. Squeeze and lift together to pull. Release the shoulders for camera and speed. With Hands selected, L3 wets and R3 changes tools.</p>
+    <p>Pressure adds resistance under each finger. Below 5 mm, the guide turns red and the pressing hand pulses. Below 3 mm, it pulses faster.</p>
     <small>Controller feedback</small>
     <div id="mix">
       <label>Wheel <input type="range" id="wheelMix" min="0" max="100" value="50"><output id="wheelLevel">50%</output></label>
       <label>Clay <input type="range" id="clayMix" min="0" max="100" value="70"><output id="clayLevel">70%</output></label>
-      <button id="testRumble">Test rumble</button><span id="rumbleStatus" role="status"></span>
+      <div class="actions">
+        <button id="testRumble">Test rumble</button>
+        <button id="testLeft">Test left · L2</button>
+        <button id="testRight">Test right · R2</button>
+      </div>
+      <span id="rumbleStatus" role="status"></span>
     </div>
     <div class="usb-panel">
       <small>DualSense · USB or Bluetooth</small>
@@ -186,22 +192,48 @@
     <form method="dialog"><button aria-label="Close glaze preview">✕</button></form>
     <small id="kilnStage">Glaze studio</small>
     <h2 id="kilnTitle"></h2>
-    <div id="bath"><canvas width="480" height="480" id="sample" aria-label="Glazed pottery"></canvas></div>
+    <ol id="kilnSteps" aria-label="Firing stages">
+      <li>Dry</li><li>Heat</li><li>Hold</li><li>Cool</li>
+    </ol>
+    <div id="kilnScene">
+      <div id="bath"><canvas width="480" height="480" id="sample" aria-label="Glazed pottery"></canvas><canvas width="480" height="480" id="wetCoat" aria-hidden="true"></canvas></div>
+      <div id="glazeLesson">
+        <small id="coatStatus"></small>
+        <h3 id="glazeName"></h3>
+        <p id="glazeHint"></p>
+        <button id="tryCoat"></button>
+      </div>
+      <div id="kilnReadout">
+        <small>Temperature</small>
+        <div id="kilnTemp"></div>
+        <div id="kilnGoal"></div>
+        <div id="kilnRisk"></div>
+      </div>
+    </div>
     <div class="actions" id="recipes">
-      <label>Glaze <select id="glaze"></select></label>
+      <select hidden id="glaze" aria-label="Glaze"></select>
+      <div id="glazeTiles" role="group" aria-label="Choose a glaze"></div>
+      <div class="glazeOptions">
       <label>Depth limit <select id="depth"><option value=".25">25%</option><option value=".5">50%</option><option value=".75">75%</option><option value="1" selected>Full</option></select></label>
-      <button id="dip">Dip pot</button>
+
       <label>Firing <select id="program"><option>Slow</option><option selected>Standard</option><option>Fast</option></select></label>
-      <button id="rinse">Rinse</button>
-      <span id="kilnPad" hidden>↔ Glaze · L1/R1 Depth · ↕ Firing · × Dip · △ Rinse · □ Fire</span>
+      </div>
+      <p id="recipeHelp"></p>
+      <div class="actions"><button id="dip">Dip pot</button><button id="rinse">Rinse</button><button class="primary" id="fire">Load kiln</button></div>
+      <span id="kilnPad" hidden>↔ Glaze · R2 Preview · L1/R1 Depth · ↕ Firing · × Dip · △ Rinse · □ Fire</span>
     </div>
     <div id="manual" hidden>
+      <div id="kilnCoach">
+        <div id="nextAction" role="status"></div>
+        <div id="actionNote"></div>
+        <div class="meterCaption"><span id="meterTitle"></span><span id="meterValue"></span></div>
+        <div id="kilnTrack" aria-hidden="true"><i></i></div>
+      </div>
       <div class="actions"><button id="decrease"></button><button id="increase"></button></div>
       <p id="guidance"></p>
     </div>
     <label id="viewAngle">Viewing angle <input id="elevation" type="range" min="5" max="88" value="30"></label>
     <progress id="heat" hidden max="1"></progress><p id="firing" role="status"></p>
-    <button class="primary" id="fire">Load kiln</button>
     <div id="kilnError" role="alert"></div>
   </dialog>
   <div id="update" hidden role="status"></div>

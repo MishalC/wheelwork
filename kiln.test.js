@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Clay } from './clay.js'
-import { firingProfile, Kiln, coatsAt } from './kiln.js'
+import { firingProfile, Kiln, coatsAt, kilnGuide, addCoat } from './kiln.js'
 import { pack, restore } from './updates.js'
 
 const standard = {program:'Standard',coats:1,depth:1}
@@ -53,4 +53,30 @@ test('Trigger pressure governs ramp, soak, cooling and thermal damage',()=>{
   }
   assert.ok(fire(.5)<1)
   assert.ok(fire(1)>1)
+})
+
+test('Firing cues match the current input, stage, and safe holding range',()=>{
+  const guide=(phase,temp,heat=0,vent=0)=>kilnGuide({phase,temp,soak:4},heat,vent,true)
+  assert.equal(guide('Drying',20).action,'heat')
+  assert.equal(guide('Heating',800,.55).position,.55)
+  assert.match(guide('Heating',800,.95).prompt,/Ease off/)
+  assert.match(guide('Heating',1120,.5).prompt,/release/)
+  assert.equal(guide('Soaking',1144).action,'heat')
+  assert.equal(guide('Soaking',1216).action,'vent')
+  assert.equal(guide('Soaking',1145).action,'rest')
+  assert.equal(guide('Soaking',1215).action,'rest')
+  assert.equal(guide('Soaking',1180).position,.5)
+  assert.equal(guide('Soaking',1180).count,4)
+  assert.equal(guide('Cooling',600).action,'rest')
+  assert.match(guide('Cooling',600,0,.5).prompt,/Release/)
+})
+
+test('Preview leaves the fired recipe alone and only dipped regions pick up another coat',()=>{
+  const first=addCoat(null,'Seafoam',.75)
+  const preview=addCoat(first,'Seafoam',.5)
+  assert.deepEqual(first.depths,[.75])
+  assert.deepEqual([.1,.3,.8].map(y=>coatsAt(preview,y)),[0,1,2])
+  assert.equal(addCoat(first,'Seafoam',0),first)
+  const full=addCoat(preview,'Seafoam',.25)
+  assert.equal(addCoat(full,'Seafoam',1),full)
 })

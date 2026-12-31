@@ -1,4 +1,4 @@
-import { sector, radiusAt } from './surface.js'
+import { sector, radiusAt, handContacts } from './surface.js'
 import { finishing } from './finish.js'
 import { Throwing } from './throwing.js'
 import { studio } from './studio.js'
@@ -249,7 +249,7 @@ function showControls(pad) {
   fields.forEach((id, i) => label(ui[id], labels[i]))
 }
 
-function showState(pad, input) {
+function showState(pad, input, contacts) {
   const clay = game.clay
   const centering = clay.open === 0 && clay.eccentricity > 0
   const opening = clay.open < 1
@@ -341,6 +341,10 @@ function showState(pad, input) {
       'Hands apart · align the blue and gold guides to pull. L3 wets, R3 changes tools.' :
       'Hold L1 + R1. Squeeze both triggers and raise both sticks together. L3 wets, R3 changes tools.'
   }
+  if (contacts && (contacts.left.thin || contacts.right.thin)) {
+    const side = contacts.left.thin && contacts.right.thin ? 'both triggers' : contacts.left.thin ? 'L2' : 'R2'
+    hint = 'Thin wall · Ease off ' + side + ' and move to thicker clay.'
+  }
   if (clay.failure) {
     label(ui.stage, 'Throw lost')
     label(ui.title, clay.failure)
@@ -372,8 +376,8 @@ function showState(pad, input) {
   label(ui.height, (clay.actualHeight * clay.scale * 10).toFixed(1))
   const variation = clay.wallVariation(gauge)
   const thickness = gauge + variation*Math.cos(game.wheel.angle)
-  label(ui.detail, centering ? 'Axis offset' : opening ? 'Opening' : 'Wall thickness')
-  label(ui.value, centering ? (clay.eccentricity*clay.scale*100).toFixed(1) : opening ? String(Math.floor(clay.open * 100)) : (thickness * clay.scale * 100).toFixed(1))
+  label(ui.detail, contacts ? 'Min. wall at hands' : centering ? 'Axis offset' : opening ? 'Opening' : 'Wall thickness')
+  label(ui.value, contacts ? Math.min(contacts.left.mm,contacts.right.mm).toFixed(1) : centering ? (clay.eccentricity*clay.scale*100).toFixed(1) : opening ? String(Math.floor(clay.open * 100)) : (thickness * clay.scale * 100).toFixed(1))
   label(ui.unit, opening && !centering ? '%' : 'mm')
   label(ui.outerAction, opening ? 'Open' : brush ? 'Paint' : carve ? 'Groove' : rib ? 'Press' : 'Widen')
   label(ui.moveKey,input.pair ? 'Sticks ↕' : pad ? 'Stick ↕' : 'W S')
@@ -387,6 +391,15 @@ function showState(pad, input) {
   ui.undo.disabled = !game.strokes.length
   ui.finish.disabled = opening || !!clay.failure
   ui.power.disabled = ui.speed.disabled = ui.mass.disabled = ui.wet.disabled = !!clay.failure
+  for (const side of ['left','right']) {
+    const meter = ui[side+'Gauge']
+    meter.hidden = !contacts
+    if (contacts) {
+      const hand = contacts[side]
+      label(meter,hand.mm.toFixed(1)+' mm')
+      meter.classList.toggle('thin',hand.thin)
+    }
+  }
   ui.left.style.width = input.left * 100 + '%'
   ui.right.style.width = input.right * 100 + '%'
 }
@@ -402,11 +415,13 @@ function shortcuts(pad, dt, paused) {
         if (select.disabled || (!tapped(back) && !tapped(forward))) return
         const count = select.options.length
         select.selectedIndex = (select.selectedIndex + (tapped(back) ? -1 : 1) + count) % count
+        select.onchange?.()
       }
       change(ui.glaze,14,15)
       change(ui.depth,4,5)
       change(ui.program,12,13)
-      if (tapped(0)) ui.dip.click()
+      if (tapped(7)) ui.tryCoat.click()
+      else if (tapped(0)) ui.dip.click()
       else if (tapped(2)) ui.fire.click()
       else if (tapped(3)) ui.rinse.click()
     }
@@ -509,11 +524,15 @@ view.animate(time => {
   const pressure = game.clay.failure ? 0 : finish.wire ? finish.wire.tension : game.wheel.rpm > 0 || (game.clay.open===1 && game.tool!=='Hands') ? Math.max(input.left, input.right) : 0
   if (pressure || input.lift) lastInput = performance.now()
   showControls(pad)
-  showState(pad, input)
+  const contacts = input.pair && game.hands && !game.clay.failure && !finish.wire ?
+    handContacts(game.clay,game.hands,game.wheel.angle,input,
+      game.wheel.rpm>0 && !game.waitForRelease && !game.openedWithRight) : null
+  showState(pad, input, contacts)
   const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture, game.wheel.angle, game.risk > 1 || game.stress > .5, finish.wire,
-    game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands)
+    game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts)
   finish.afterRender()
   vibrate(pad, time, {
+    contacts,
     wobble:game.clay.eccentricity/initialOffset, angle: rotation, rpm: ui.kiln.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
     tool: finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right

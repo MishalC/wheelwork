@@ -13,12 +13,13 @@ export function coatsAt(recipe,height) {
 }
 
 function thermalModel(clay, recipe) {
+  const bottom=clay.bottom
   const bands = clay.mean.map((_,i) => {
     const [r,y] = clay.section[6+i]
     const bore = clay.section[154-i][0]
     const mm = (Math.max(.002,r-bore-clay.wallVariation(r-bore)-clay.maxCuts[i]))*100*clay.scale
     const cut = (clay.innerCut[i]+clay.outerCut[i]+clay.maxCuts[i])*100*clay.scale
-    const coats = coatsAt(recipe,y/clay.height)
+    const coats = coatsAt(recipe,(y-bottom)/(clay.height-bottom))
     return {mm, cut, y, coats, temp:20, water:clay.water+.025*coats}
   })
   let peak = {stress:0}
@@ -110,4 +111,56 @@ export class Kiln {
       this.peak = this.sample(phase,this.temp)
     }
   }
+}
+
+// Describe the next useful action from the same state that drives firing.
+// The marker shows the variable the player can control in this phase.
+export function kilnGuide({phase,temp,soak},heat,vent,pad) {
+  const hot = pad ? 'R2' : 'Heat'
+  const cold = pad ? 'L2' : 'Vent'
+  const release = pad ? 'Release both triggers' : 'Release both controls'
+  if (phase==='Cooling') {
+    return {
+      goal:'Cool to 20 °C', meter:'Cooling progress', position:(1180-temp)/1160,
+      action:'rest', prompt:heat || vent ? release : 'Let the kiln cool',
+      note:'Cooling is automatic. Venting too fast can crack the pot.'
+    }
+  }
+  if (phase==='Soaking') {
+    const low=temp<1145, high=temp>1215
+    const action=low ? 'heat' : high ? 'vent' : 'rest'
+    const prompt=low ? 'Tap '+hot+' to warm up' : high ? 'Tap '+cold+' to cool down' :
+      heat || vent ? release : 'Stay in the green zone'
+    return {
+      goal:'Hold 1145–1215 °C', meter:'Temperature', position:.5+(temp-1180)/200,
+      action, prompt, note:low || high ? 'Return to the green zone to continue.' :
+        'The kiln holds its temperature when you let go.',
+      count:soak
+    }
+  }
+  const dry = phase==='Drying'
+  const goal = dry ? 'Dry to 95 °C' : 'Heat to 1180 °C'
+  const near = !dry && temp>=980
+  const prompt = vent ? 'Release '+cold : heat>.65 ? 'Ease off '+hot :
+    heat<.35 ? (pad ? 'Squeeze R2 halfway' : 'Hold Heat') :
+    near ? 'Get ready to release' : 'Keep it steady'
+  const note = near ? 'Release '+hot+' at 1180 °C.' :
+    dry ? 'Gentle heat lets moisture escape.' : 'Keep the marker in the green zone.'
+  return {goal, meter:'Heat pressure', position:heat, action:vent ? 'rest' : 'heat', prompt,note}
+}
+
+// Preview and actual dipping use the same coat history. A preview never
+// mutates the recipe used for firing or adds water to the piece.
+export function addCoat(recipe,glaze,depth) {
+  if (recipe?.coats>=3 || depth<=.005) return recipe
+  const depths = [...(recipe?.depths ?? []),depth]
+  return {glaze,depths,depth:Math.max(...depths),coats:depths.length}
+}
+
+export const glazeNotes = {
+  Clear:'A transparent, glossy layer keeps the clay color and your brushwork visible.',
+  Seafoam:'A blue-green wash lets the clay show through. Overlapping coats deepen the color.',
+  Indigo:'Deep blue collects in carved lines. Try a single coat to keep the pattern light.',
+  Honey:'A warm amber finish. Try a second, shallower dip to give the rim a richer band.',
+  'Chalk white':'A pale glaze softens the color beneath it. More coats give a whiter, denser finish.'
 }

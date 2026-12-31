@@ -241,8 +241,6 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 
 #bath { width:min(30vh,100%); margin:auto; position:relative; border-radius:14px; overflow:hidden; background:#f5ead9 }
 #sample { margin:0; width:100% }
-#bath.dipping::after { content:''; position:absolute; inset:0; background:var(--liquid); opacity:.84; transform:translateY(var(--line)); border-top:3px solid #ffffffaa }
-#bath.dipping canvas { transform:rotate(180deg); transition:transform .3s }
 #bath { transition:background .3s }
 #manual .actions { justify-content:center; margin-top:10px }
 #manual button { user-select:none; touch-action:none }
@@ -275,3 +273,104 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 .wireGauge div { margin-left:6px; position:relative; width:22px; height:clamp(80px,18vh,180px); border-radius:6px; background:linear-gradient(to top,#739875 28%,#e3c08a 28% 66%,#c57958 66%) }
 #heightMark { position:absolute; left:-6px; right:-6px; height:4px; background:#382419; border-radius:3px; box-shadow:0 0 0 2px ivory; transform:translateY(50%) }
 #cutPanel [hidden], #trimPanel [hidden] { display:none }
+
+.twoHandSetting { display:flex; align-items:center; justify-content:space-between; cursor:pointer }
+#twoHands { appearance:none; cursor:pointer; width:44px; height:25px; padding:3px; border-radius:20px; background:#907d70 }
+#twoHands:checked { background:#42735f }
+#twoHands::before { content:''; display:block; width:19px; height:19px; background:#fffaf2; border-radius:50% }
+#twoHands:checked::before { transform:translateX(19px) }
+.force output { font-variant-numeric:tabular-nums; white-space:nowrap; min-width:52px; text-align:right }
+.force output.thin { color:#aa321b; font-weight:bold }
+.force:has(#leftGauge:not([hidden])) i { background:#3778ad }
+.force:has(#rightGauge:not([hidden])) i { background:#ba791b }
+.force:has(output.thin:not([hidden])) i { background:#b03420 }
+#rumbleStatus { display:block; margin-top:8px }
+
+#kiln:not(.running) :is(#kilnSteps,#kilnReadout,#kilnCoach),
+#kiln.running :is(#guidance,#firing) { display:none }
+#kiln.running { width:min(500px,95%) }
+.running #kilnTitle { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:26px }
+#kilnSteps { display:flex; list-style:none; gap:6px; padding:0; margin:14px 0 18px; counter-reset:step }
+#kilnSteps li {
+  flex:1; display:flex; align-items:center; justify-content:center; gap:6px; font-size:13px; font-weight:600;
+  background:#efe5d6; color:#755e50; padding:7px 0; border-radius:8px; counter-increment:step
+}
+#kilnSteps li::before { content:counter(step); font-size:11px; opacity:.8 }
+#kilnSteps [aria-current] { background:#934622; color:#fff8ea }
+#kilnSteps .done { color:#2b6558; background:#dceade }
+#kilnSteps .done::before { content:'✓' }
+.running #kilnScene { display:flex; align-items:center; justify-content:center; gap:8% }
+.running #bath {
+  margin:0; width:min(41%,25vh); border-radius:50% 50% 8px 8px; border:5px solid #995533;
+  background:linear-gradient(#f4e1cb,#ffeacb); box-shadow:inset 0 -8px #cb976b,0 0 0 4px #efd8bd
+}
+.running #bath::before {
+  content:''; position:absolute; inset:0; background:radial-gradient(ellipse at 50% 75%,#ffed8b,#ff922f 50%,#bd4426 90%);
+  opacity:var(--glow)
+}
+.running #sample { mix-blend-mode:multiply; position:relative; transform:translateY(4%) }
+#kilnReadout { min-width:39%; font-variant-numeric:tabular-nums }
+#kilnTemp { font:clamp(30px,6vh,46px)/1.2 Georgia,serif; letter-spacing:-1.6px; margin:3px 0 }
+#kilnGoal { font-weight:600; font-size:14px }
+#kilnRisk { margin-top:12px; color:#477068; font-size:13px }
+#kilnRisk.danger { color:#ab321c; font-weight:600 }
+#kilnCoach { margin:20px 0 0; padding:16px 10px 10px; border-top:1px solid #67432430; text-align:center }
+#nextAction { font:clamp(23px,4vh,28px)/1.2 Georgia,serif; letter-spacing:-.5px }
+#actionNote { margin-top:5px; color:#6e5140; font-size:14px }
+.meterCaption { display:flex; justify-content:space-between; margin:17px 0 9px; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums }
+#kilnTrack { height:14px; position:relative; border-radius:10px; background:#e5d7c6 }
+#kilnTrack::before { content:''; position:absolute; inset:0 35%; background:#65967d; border-inline:2px solid #396751 }
+#kilnTrack i {
+  position:absolute; top:50%; left:var(--position); transform:translate(-50%,-50%);
+  width:7px; height:24px; border-radius:5px; background:#402f25; box-shadow:0 0 0 2px #fffaf0
+}
+[data-phase="Soaking"] #kilnTrack::before { inset:0 32.5% }
+[data-phase="Cooling"] #kilnTrack::before { inset:0 auto 0 0; width:var(--position); border-radius:10px; border:0 }
+[data-phase="Cooling"] #kilnTrack i { display:none }
+.running #manual button { width:40%; justify-content:center; font-weight:600 }
+#manual button.suggested { color:white; background:#315f59; border-color:#315f59 }
+@media(max-height:600px) {
+  #kiln.running { padding:14px 20px }
+  #kilnSteps { margin:8px 0 12px }
+  .running #bath { width:21vh }
+  #kilnCoach { margin-top:10px; padding-top:10px }
+  .meterCaption { margin-top:10px }
+}
+
+#kiln:not(.choosing) #glazeLesson, #bath:not(.dipping) #wetCoat { display:none }
+#kiln.choosing { width:min(552px,96%) }
+.choosing #kilnScene { display:flex; gap:18px; align-items:center }
+.choosing #bath { width:min(40%,26vh); flex:none; margin:0 }
+#glazeLesson h3 { font:26px Georgia,serif; margin:4px 0 }
+#glazeHint, #recipeHelp, .choosing #firing { font-size:13px; line-height:1.4; margin:6px 0 }
+#tryCoat { padding:6px 14px; font-size:13px }
+#tryCoat[aria-pressed=true] { background:#e1efe6; border-color:#78a090 }
+#glazeTiles { display:grid; grid-template-columns:repeat(5,1fr); width:100%; gap:5px }
+#glazeTiles button { border:0; border-radius:10px; display:block; font-size:12px; padding:5px 0; background:transparent }
+#glazeTiles button[aria-pressed=true] { background:#f0e2cd; box-shadow:inset 0 0 0 1px #976446 }
+#glazeTiles button[aria-pressed=true]:disabled { opacity:1 }
+#glazeTiles button::before {
+  content:''; display:block; margin:0 auto 5px; width:36px; height:29px; border-radius:8px;
+  background:radial-gradient(ellipse at 24% 20%,#fffc 1%,#fff3 17%,transparent 50%),var(--glaze);
+  box-shadow:inset 0 -4px 7px #3a291c44,inset 0 0 0 1px #5b352a24,0 2px 0 #cba68a
+}
+.glazeOptions { display:flex; justify-content:space-between; gap:5px; width:100%; flex-wrap:wrap }
+#recipes #recipeHelp { margin:0 }
+#recipes .actions { width:100% }
+#recipes #fire { margin-left:auto }
+.choosing #viewAngle { display:block; font-size:12px }
+.choosing #elevation { width:calc(100% - 116px); margin:0 0 0 8px; vertical-align:middle }
+#bath.dipping { width:min(47vh,96%); aspect-ratio:1; background:#efe0cc; border:1px solid #d8bca4 }
+#bath.dipping canvas { position:absolute; inset:0; width:100%; height:auto; transform:translateY(var(--offset)) rotate(180deg); cursor:default }
+#bath.dipping::after {
+  content:''; position:absolute; inset:50% 0 0; border-top:3px solid #fffb;
+  background:linear-gradient(#fff2,transparent 18%,#27170255),var(--liquid);
+  opacity:.78; box-shadow:inset 0 4px 2px #fff5
+}
+#kiln:has(.dipping) #guidance, #kiln:has(.dipping) #firing { text-align:center }
+@media(max-height:700px) {
+  .choosing #kilnTitle { font-size:23px; margin-bottom:6px }
+  .choosing #bath { width:min(38%,23vh) }
+  #kiln.choosing { padding:16px 20px }
+  .choosing #recipes { gap:7px; margin:7px 0 }
+}

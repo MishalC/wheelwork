@@ -49,6 +49,7 @@ function clayMesh(piece) {
     const offsets = profile.map((_,i)=>clay?.open ? clay.sectionOffset(Math.max(0,i-extraRings)) : 0)
     base.set(body)
     let inside = false
+    const bottom = finish ? clay.bottom : 0
     const rimIndex = 6 + 64 + 10 // foot, wall bands and half of the rounded lip
     for (let row = 0; row < (footOnly ? extraRings+7 : count); row++) {
       const j = Math.max(0,row-extraRings)
@@ -62,7 +63,7 @@ function clayMesh(piece) {
       const [r1, y1] = profile[Math.min(count-1, row+1)]
       // Glaze pools in carved channels and settles more heavily low on the pot.
       base.set(body)
-      const layers = finish ? coatsAt(finish,y/clay.height) : 0
+      const layers = finish ? coatsAt(finish,(y-bottom)/(clay.height-bottom)) : 0
       if (glaze && layers && j >= 6) {
         const cut = (inward ? clay.innerCut : clay.outerCut)[band]
         const cover = Math.min(.97,.22 + .21*layers + .09*(1-band/64) + cut*4)
@@ -361,9 +362,9 @@ export function studio(clay) {
   let height = clay.height
   return {
     canvas,
-    previewGlaze(piece, color, finish, elevation, output) {
+    previewGlaze(piece, color, finish, elevation, output, dipping=false) {
       const preview = new T.Scene()
-      const camera = new T.PerspectiveCamera(32,canvas.width/canvas.height,.01,60)
+      let camera = new T.PerspectiveCamera(32,canvas.width/canvas.height,.01,60)
       const sample = clayMesh(piece)
       try {
         sample.update(piece.profile,piece,color,finish)
@@ -373,13 +374,26 @@ export function studio(clay) {
         const theta = T.MathUtils.degToRad(elevation)
         camera.position.set(0,sphere.center.y+Math.sin(theta)*distance,Math.cos(theta)*distance)
         camera.lookAt(sphere.center)
+        // A side-on orthographic view maps immersion directly to the
+        // measured height of this pot, including the trimmed foot.
+        let fraction
+        if (dipping) {
+          const span = Math.max(2.22*piece.actualHeight,2.12*sphere.radius)
+          const half=span/2, aspect=canvas.width/canvas.height
+          const w=half*Math.max(1,aspect), h=half*Math.max(1,1/aspect)
+          camera=new T.OrthographicCamera(-w,w,h,-h,.01,60)
+          camera.position.set(0,(piece.bottom+piece.height)/2,10)
+          fraction=piece.actualHeight/span
+        }
         repaint = true
         renderer.render(preview,camera)
         const ctx = output.getContext('2d')
         const size = Math.min(canvas.width,canvas.height)
         ctx.fillStyle = '#f5ead9'
-        ctx.fillRect(0,0,output.width,output.height)
+        if (dipping) ctx.clearRect(0,0,output.width,output.height)
+        else ctx.fillRect(0,0,output.width,output.height)
         ctx.drawImage(canvas,(canvas.width-size)/2,(canvas.height-size)/2,size,size,0,0,output.width,output.height)
+        return fraction
       } finally {
         sample.dispose()
       }
@@ -406,7 +420,7 @@ export function studio(clay) {
       hit.point.y-=pot.mesh.position.y
       return hit.point.divideScalar(pot.mesh.scale.x)
     },
-    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused, azimuth, hands) {
+    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused, azimuth, hands, contacts) {
       if (paused && !repaint) return rotation
       repaint = !paused
       const decor = [clay.paint,clay.innerPaint,clay.outerPattern,clay.innerPattern]
@@ -503,6 +517,8 @@ export function studio(clay) {
         const shift=scale*clay.ringOffset(b,!i)
         ring.position.set(shift*Math.cos(rotation),y*scale,-shift*Math.sin(rotation))
         ring.scale.setScalar(scale*r)
+        const hand=i ? contacts?.right : contacts?.left
+        ring.material.color.setHex(hand?.thin ? 0xef4528 : i ? 0xffca57 : 0x438ac4)
         ring.material.opacity=.48+.52*(i ? input.right : input.left)
       })
       cutter.visible = !!trim?.ready
