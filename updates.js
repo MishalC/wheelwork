@@ -2,8 +2,8 @@ import { Clay, shapes, maxMass, pigments } from './clay.js'
 
 const key = 'wheelwork.handoff.v1'
 
-function pack({ form, mass, open, hand, mean, strain, paint }) {
-  return { form, mass, open, hand, mean, strain, paint }
+export function pack({ form, mass, open, hand, mean, strain, paint, water = .4, lean = Array(65).fill(0) }) {
+  return { form, mass, open, hand, mean, strain, paint, water, lean }
 }
 
 export function restore(data) {
@@ -12,6 +12,9 @@ export function restore(data) {
   if (!shapes.includes(data.form) || !valid(data.mass, .5, maxMass(data.form)) ||
     !valid(data.open, 0, 1) || !valid(data.hand, 0, 1) ||
     ![data.mean, data.strain, data.paint].every(a => Array.isArray(a) && a.length === clay.mean.length) ||
+    !valid(data.water ?? .4, .4, 1) ||
+    (data.lean !== undefined && (!Array.isArray(data.lean) || data.lean.length !== clay.mean.length ||
+      !data.lean.every(x => valid(x,0,.16)))) ||
     !data.mean.every(x => valid(x,.2,1.46)) || !data.strain.every(x => valid(x,-.2,1.16)) ||
     !data.paint.every(x => x === null || Object.values(pigments).includes(x))) throw Error('Incompatible clay state')
   Object.assign(clay, pack(data))
@@ -31,6 +34,11 @@ export function watchRelease(game, choices, idle) {
       const clay = restore(data.clay)
       const strokes = data.strokes.map(restore)
       Object.assign(game, { clay, strokes, moisture:data.moisture, pigment:data.pigment, tool:data.tool })
+      if (Number.isFinite(data.speed)) {
+        game.wheel.set(data.resume)
+        game.wheel.set(data.speed)
+        game.wheel.rpm = game.wheel.target
+      }
       saved = data
     }
   } catch { /* Storage may be disabled or the geometry format may have changed. */ }
@@ -57,6 +65,7 @@ export function watchRelease(game, choices, idle) {
         try {
           sessionStorage.setItem(key, JSON.stringify({
             to:version, clay:pack(game.clay), strokes:game.strokes.map(pack), ...choices(),
+            speed:game.wheel.target, resume:game.wheel.resume,
             moisture:game.moisture, pigment:game.pigment, tool:game.tool
           }))
           location.replace('/?build=' + version)

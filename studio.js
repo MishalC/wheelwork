@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 import { bandIndex } from './clay.js'
@@ -31,13 +32,15 @@ function clayMesh(section) {
   })
 
   const tint = new T.Color()
-  function update(section, paint = [], body = '#b96140') {
+  function update(section, paint = [], body = '#b96140', lean = []) {
     let inside = false
     for (let j = 0; j < count; j++) {
       const [r, y] = section[j]
       tint.set(paint[bandIndex(j)] ?? body)
       const [r0, y0] = section[Math.max(0, j-1)]
       const [r1, y1] = section[Math.min(count-1, j+1)]
+      const offset = lean[bandIndex(j)] ?? 0
+      const slope = (lean[bandIndex(j-1)] ?? 0) - (lean[bandIndex(j+1)] ?? 0)
       const angle = Math.atan2(r0-r1, y1-y0)
       if (y1 < y0) inside = true
       const shade = (inside ? .64 : 1) * (.72 + .28 * Math.min(1, y * 6))
@@ -48,8 +51,8 @@ function clayMesh(section) {
         const wobble = (wave * .006 + ripple * .003) * Math.min(1, y * 4)
         const radius = r * (1 + wobble)
         const ridges = Math.sin(y * 101 + r * 43 + wave * .4)
-        const tilt = angle + .032 * ridges * r + wobble
-        position.setXYZ(k, sin * radius, y + wobble * r * .65, cos * radius)
+        const tilt = (slope ? Math.atan2(r0-r1 + slope*sin, y1-y0) : angle) + .032 * ridges * r + wobble
+        position.setXYZ(k, sin * radius + offset, y + wobble * r * .65, cos * radius)
         normal.setXYZ(k, sin * Math.cos(tilt), Math.sin(tilt), cos * Math.cos(tilt))
         const intensity = shade * (1 + .019 * ridges)
         color.setXYZ(k, intensity*tint.r, intensity*tint.g, intensity*tint.b)
@@ -99,6 +102,11 @@ function wood(ctx, size) {
     ctx.fillStyle = '#613e26aa'
     ctx.fillRect(half*.92, 0, i % 5 ? 6 : 15, 2)
   }
+  // A single inlaid marker makes speed changes legible on the circular bat.
+  ctx.fillStyle = '#522d1d'
+  ctx.fillRect(half*.89, -9, half*.105, 18)
+  ctx.fillStyle = '#ffe2a3'
+  ctx.fillRect(half*.90, -5, half*.09, 10)
 }
 
 function makeWheel(scene) {
@@ -148,6 +156,45 @@ function makeWheel(scene) {
   return group
 }
 
+// Export just the painted vessel, with the Z-up conversion left to the
+// importing program. GLB uses meters, whereas one wheel unit is 10 cm.
+export async function exportPot(clay, color, name) {
+  const pot = clayMesh(clay.section)
+  const mesh = pot.mesh
+  mesh.name = name
+  pot.update(clay.section, clay.paint, color, clay.lean)
+  mesh.scale.setScalar(.1 * clay.scale)
+  mesh.updateMatrixWorld()
+  try {
+    return await new GLTFExporter().parseAsync(mesh, { binary:true })
+  } finally {
+    mesh.geometry.dispose()
+    mesh.material.map.dispose()
+    mesh.material.dispose()
+  }
+}
+
+function cuttingWire() {
+  const wire = new T.Group()
+  const cable = new T.Mesh(new T.CylinderGeometry(.009,.009,3.28,10),
+    new T.MeshStandardMaterial({color:'#3b3733',roughness:.28,metalness:.55}))
+  cable.rotation.z = Math.PI / 2
+  wire.add(cable)
+  for (const side of [-1,1]) {
+    const handle = new T.Mesh(new T.CapsuleGeometry(.075,.32,6,12),
+      new T.MeshStandardMaterial({color:'#713a22',roughness:.6}))
+    handle.rotation.x = Math.PI / 2
+    handle.position.set(1.64*side,.065,0)
+    wire.add(handle)
+    const collar = new T.Mesh(new T.CylinderGeometry(.08,.08,.09,20),
+      new T.MeshStandardMaterial({color:'#e7b665',metalness:.36,roughness:.4}))
+    collar.rotation.x = Math.PI/2
+    collar.position.copy(handle.position)
+    wire.add(collar)
+  }
+  return wire
+}
+
 export function studio(clay) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(30, 1, .1, 60)
@@ -170,6 +217,8 @@ export function studio(clay) {
   rim.position.set(3, 3, -4)
   scene.add(key, rim)
   const wheel = makeWheel(scene)
+  const wire = cuttingWire()
+  scene.add(wire)
   const pot = clayMesh(clay.section)
   const guide = new T.Mesh(new T.TorusGeometry(1, .006, 8, 128),
     new T.MeshBasicMaterial({ color: '#ffda8f' }))
@@ -192,17 +241,17 @@ export function studio(clay) {
       ray.setFromCamera(new T.Vector2(2*x/innerWidth-1, 1-2*y/innerHeight), camera)
       return ray.intersectObject(pot.mesh)[0]?.point.divideScalar(pot.mesh.scale.x)
     },
-    draw(clay, dt, pressure, angleDegrees = 35, moisture = .6) {
+    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut) {
       if (clay.section !== section || clay.paint.some((color, i) => color !== bands[i])) {
         bands = clay.paint.slice()
         section = clay.section
-        pot.update(section, bands, body)
+        pot.update(section, bands, body, clay.lean)
       }
       const scale = clay.scale
       pot.mesh.scale.setScalar(scale)
       wheel.userData.contactShadow.scale.setScalar(scale)
       height = T.MathUtils.damp(height, clay.height * scale, 9, dt)
-      pot.mesh.material.roughness = .61 - .3 * moisture
+      pot.mesh.material.roughness = .61 - .3 * moisture - .16 * (clay.water - .4)
       const t = T.MathUtils.clamp((height - 1) / 1.8, 0, 1)
       elevation = T.MathUtils.damp(elevation, angleDegrees, 10, dt)
       const angle = T.MathUtils.degToRad(elevation)
@@ -210,20 +259,29 @@ export function studio(clay) {
       const target = .56 * Math.max(height, 1) - .58
       camera.position.set(0, target + Math.sin(angle)*distance, Math.cos(angle)*distance)
       camera.lookAt(0, target, 0)
-      const {r, y, gauge} = clay.contact
+      const {r, y, gauge, offset = 0} = clay.contact
       const opening = clay.open < 1
       const ring = scale * (opening ? r : r * 1.014)
-      guide.position.y = scale * (opening ? y + .009 : y)
+      const dx = scale * offset * Math.cos(rotation)
+      const dz = -scale * offset * Math.sin(rotation)
+      guide.position.set(dx, scale * (opening ? y + .009 : y), dz)
       guide.scale.set(ring, ring, 1)
       insideGuide.visible = !opening && (clay.form === 'Bowl' || clay.form === 'Plate' || elevation > 45)
       const inner = (r - gauge) * scale * .985
-      insideGuide.position.y = (y + .009) * scale
+      insideGuide.position.set(dx, (y + .009) * scale, dz)
       insideGuide.scale.set(inner, inner, 1)
-      guide.material.color.set(pressure ? '#fff5d6' : '#ffcf78')
-      tips[0].position.set(-ring,guide.position.y,0)
-      tips[1].position.set(ring,guide.position.y,0)
-      wheel.rotation.y += dt * 1.8
+      guide.material.color.set(warning ? '#ff6847' : pressure ? '#fff5d6' : '#ffcf78')
+      tips[0].position.set(dx-ring,guide.position.y,dz)
+      tips[1].position.set(dx+ring,guide.position.y,dz)
+      wheel.rotation.y = rotation
       pot.mesh.rotation.y = wheel.rotation.y
+      wire.visible = !!cut && cut.progress < 1
+      if (cut) {
+        wire.position.set(0, .016, (cut.progress * 2 - 1) * (scale + .16))
+        insideGuide.visible = false
+      }
+      guide.visible = tips[0].visible = tips[1].visible = !cut
+      pot.mesh.position.y = cut ? .11 * cut.lift : 0
       renderer.render(scene,camera)
       return wheel.rotation.y
     }

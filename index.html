@@ -13,6 +13,7 @@
     <label class="forms">Start with <select id="form" aria-label="Starting shape"></select></label>
     <label class="mass">Clay <select id="mass" aria-label="Clay weight"></select></label>
     <div class="device"><span id="fps" aria-label="Frames per second">– FPS</span><span id="info">Mouse &amp; keyboard</span>
+      <button id="shelf">Shelf</button>
       <button id="settings">
         <svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10q3 0 4 6l1 6q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-6q1-6 4-6Z"/><path d="M6 10h4M8 8v4M15 11h.2M18 9h.2"/></svg>
         Controls
@@ -33,6 +34,10 @@
         <span id="material">Terracotta</span>
       </div>
       <button id="wet"><svg width="17" height="20" viewBox="0 0 18 22" fill="currentColor" aria-hidden="true"><path d="M9 1C7 6 2 9 2 14a7 7 0 0 0 14 0C16 9 11 6 9 1Z"/></svg>Wet hands <span id="water"></span></button>
+      <div class="clay-state">
+        <span>Clay wetness <output id="saturation">40%</output></span>
+        <strong id="condition" role="status">Stable</strong>
+      </div>
     </aside>
     <section>
       <small>Pot height</small>
@@ -42,6 +47,14 @@
       <small>Pressure</small>
       <div class="force"><span id="leftLabel">A</span><div><i id="left"></i></div></div>
       <div class="force"><span id="rightLabel">D</span><div><i id="right"></i></div></div>
+      <div class="speed">
+        <label for="speed"><small>Wheel</small> <output id="rpm">45 RPM</output></label>
+        <input type="range" aria-label="Wheel speed in RPM" id="speed" min="0" max="150" step="1" value="45">
+        <div class="transport">
+          <button id="power"><span id="powerAction">Stop</span> <span id="powerKey">X</span></button>
+          <span id="speedKeys">← →</span>
+        </div>
+      </div>
       <label class="camera"><small>Camera</small> <output id="degrees">35°</output>
         <input type="range" aria-label="Camera elevation" id="camera" min="10" max="70" value="35">
       </label>
@@ -57,18 +70,34 @@
     <div class="history">
       <button id="undo" disabled>Undo <span id="undoKey">Z</span></button>
       <button id="reset">Reset <span id="resetKey">R</span></button>
+      <button class="primary" id="finish" disabled>Cut &amp; save <span id="finishKey">F</span></button>
     </div>
   </footer>
-  <dialog>
+  <aside id="cutPanel" hidden>
+    <small>Finishing</small>
+    <h1>Cut the foot</h1>
+    <p id="cutHint"></p>
+    <progress id="cutProgress" max="1" value="0" aria-label="Wire progress"></progress>
+    <button id="pullWire" class="primary">Hold to pull</button>
+    <button id="cancelCut">Back to wheel</button>
+  </aside>
+  <dialog id="controls">
     <form method="dialog"><button aria-label="Close controls">✕</button></form>
     <small>Wheelwork</small>
     <h2>Throwing controls</h2>
     <p>Connect a DualSense and press a button in this window.</p>
     <small>Controller feedback</small>
     <div id="mix">
-      <label>Wheel <input type="range" id="wheelMix" min="0" max="100" value="35"><output id="wheelLevel">35%</output></label>
+      <label>Wheel <input type="range" id="wheelMix" min="0" max="100" value="50"><output id="wheelLevel">50%</output></label>
       <label>Clay <input type="range" id="clayMix" min="0" max="100" value="70"><output id="clayLevel">70%</output></label>
       <button id="testRumble">Test rumble</button><span id="rumbleStatus" role="status"></span>
+    </div>
+    <div class="usb-panel">
+      <small>DualSense · USB or Bluetooth</small>
+      <p>For Bluetooth, hold Create + PS until the lights flash, then pair in your computer’s Bluetooth settings. For USB, use a data cable. Select your controller below to enable direct feedback.</p>
+      <button id="direct">Connect DualSense</button>
+      <label><input type="checkbox" id="triggers" disabled> Adaptive triggers</label>
+      <span id="status" role="status"></span>
     </div>
     <table>
       <thead><tr><th>Action</th><th>DualSense</th><th>Keyboard</th></tr></thead>
@@ -80,15 +109,37 @@
         <tr><td>Next tool / wet hands</td><td>R1 / L1</td><td>T / Space</td></tr>
         <tr><td>Color / starting shape</td><td>D-pad ↔ / ↕</td><td>Swatches / menu</td></tr>
         <tr><td>Lighter / heavier</td><td>L3 / R3</td><td>Clay menu</td></tr>
+        <tr><td>Wheel speed</td><td>Right stick ↔</td><td>← / →</td></tr>
+        <tr><td>Stop / resume wheel</td><td>Cross (×)</td><td>X</td></tr>
         <tr><td>Camera angle</td><td>Right stick ↕</td><td>↑ / ↓</td></tr>
+        <tr><td>Cut &amp; save</td><td>Circle</td><td>F</td></tr>
+        <tr><td>Pull wire</td><td>L2 + R2 + left stick ↓</td><td>Hold S</td></tr>
         <tr><td>Undo / reset</td><td>□ / △</td><td>Z / R</td></tr>
       </tbody>
     </table>
     <p>Release the triggers and move back down for another pass. With a mouse, hold on the lump to open it, then drag up to pull or sideways to shape.</p>
-    <small>Adaptive triggers</small>
-    <p>Experimental trigger resistance requires a wired standard DualSense in Chrome or Edge.</p>
-    <button id="usb">Toggle USB resistance</button>
-    <span id="status" role="status">Resistance off</span>
+    <small>Wall stability</small>
+    <p>Thin walls, excess water and high RPM can buckle the clay. Slow the wheel and use the rib to shed water. Stopping the wheel stops throwing, but gravity still acts. Undo gives you time to recover.</p>
+  </dialog>
+  <dialog id="saveDialog">
+    <small>Off the wheel</small>
+    <h2>Save your piece</h2>
+    <form id="savePiece">
+      <img id="preview" alt="Finished piece">
+      <label>Piece name <input id="pieceName" maxlength="50" required autocomplete="off"></label>
+      <p id="dimensions"></p>
+      <p id="saveError" role="alert"></p>
+      <div class="actions"><button type="button" id="back">Back</button><button type="submit" class="primary">Save to shelf <span id="saveKey"></span></button></div>
+    </form>
+  </dialog>
+  <dialog id="gallery">
+    <form method="dialog"><button aria-label="Close shelf">✕</button></form>
+    <small>Wheelwork</small>
+    <h2>My shelf</h2>
+    <p>Saved in this browser on this device. Export a GLB for a separate 3D copy.</p>
+    <div id="pieces"></div>
+    <p role="status" id="shelfStatus"></p>
+    <button class="primary" id="newLump">Start a new lump <span id="lumpKey"></span></button>
   </dialog>
   <div id="update" hidden role="status"></div>
   <script type="module" src="/main.js"></script>

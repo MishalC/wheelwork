@@ -70,6 +70,7 @@ const wallArea = (out, inn, i) => area(out[i-1], out[i]) - area(inn[i-1], inn[i]
 const weights = indices.slice(1).map(i => wallArea(outside, inside, i))
 const total = weights.reduce((a, b) => a + b)
 const fractions = weights.map(w => w / total)
+const above = indices.map(i => fractions.slice(i).reduce((a, b) => a + b, 0))
 
 // Each ring keeps its fraction of the wall material. A pinch reduces its
 // annular area, so it has to grow vertically. Account for the rounded lip
@@ -153,8 +154,10 @@ export class Clay {
   }
 
   constructor(state) {
+    this.water = state?.water ?? .4
     this.form = state?.form ?? 'Lump'
     this.mass = state?.mass ?? 3.5
+    this.lean = state?.lean.slice() ?? indices.map(() => 0)
     this.paint = state?.paint.slice() ?? indices.map(() => null)
     this.open = state?.open ?? 0
     this.hand = state?.hand ?? 0
@@ -187,7 +190,68 @@ export class Clay {
     const sample = (k, dir, axis) => mix(this.section[k][axis], this.section[k+dir][axis], index-i)
     const outer = sample(start + i, 1, 0)
     const inner = sample(top + LIP_STEPS + N - i, -1, 0)
-    return { r: outer, y: sample(start + i, 1, 1), gauge: outer - inner }
+    return { r: outer, offset: mix(this.lean[i], this.lean[i+1], index-i), y: sample(start + i, 1, 1), gauge: outer - inner }
+  }
+
+  // Estimate vertical compression from the volume carried above each ring
+  // divided by its supporting area. A thin shell also buckles more easily
+  // and spinning pushes wide walls outward. These are game-scale yield
+  // ratios, not measured material constants. A ratio above 1 can flow.
+  stability(rpm) {
+    if (this.open < 1) return { peak: 0, index: 0 }
+    const scale = this.scale
+    const soft = smooth(clamp((this.water - .58) / .42, 0, 1))
+    const strength = 1 - .77 * soft
+    const spin = (rpm / 150) ** 2
+    const capacity = wallVolume * forms[this.form].scale
+    let peak = 0, index = 0
+    const load = [0]
+    for (let i = 1; i <= N; i++) {
+      const radius = this.mean[i]
+      const area = originalArea[i] * Math.exp(-this.strain[i])
+      const thickness = area / (2 * radius)
+      const head = scale * capacity * above[i] / (Math.PI * area)
+      const thin = (.13 / thickness) ** 1.5
+      const centrifugal = spin * (radius * scale) ** 2
+      load[i] = (.18 + .18 * head + .4 * thin + .5 * centrifugal) / strength
+      if (load[i] > peak) {
+        peak = load[i]
+        index = i
+      }
+    }
+    return { peak, index, load, spin }
+  }
+
+  // Shorten overstressed bands and let clay spread near the weakest ring.
+  // Rebuilding from fixed band volumes thickens the compressed wall and
+  // drops everything it carries, including the painted rings above it.
+  slump(dt, { load, spin }, buckle) {
+    const next = this.mean.slice()
+    let moved = false
+    const old = this.section
+    for (let i = 1; i <= N; i++) {
+      const support = smooth(Math.min(1, i / 10))
+      const excess = clamp(load[i] - 1, 0, 2)
+      const fold = Math.exp(-.5 * ((i - buckle) / 6) ** 2)
+      const flow = dt * excess * support * (.21 + .23 * fold)
+      if (flow <= 0 || this.strain[i] <= -.2) continue
+      const compression = Math.min(flow, this.strain[i] + .2)
+      this.strain[i] -= compression
+      next[i] += compression * (.16 + .24 * spin + .37 * fold)
+      moved = true
+    }
+    if (!moved) return false
+    this.applyRadius(next, dt)
+    // A buckling band deflects the stack above it. Move the inner and outer
+    // circles together so this lateral shear doesn't change volume.
+    let shift = 0
+    for (let i = 1; i <= N; i++) {
+      const j = start + i
+      const lost = (old[j][1] - old[j-1][1]) - (this.section[j][1] - this.section[j-1][1])
+      shift += Math.max(0, lost) * (.18 + .22 * spin)
+      this.lean[i] = Math.min(.16, this.lean[i] + shift)
+    }
+    return true
   }
 
   // Inputs are normalized analog pressures and signed upward stick travel.

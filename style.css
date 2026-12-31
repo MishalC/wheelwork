@@ -56,7 +56,7 @@ dialog button { padding: 9px 12px }
 h2 { font-size: 30px }
 table { width: 100%; text-align: left; border-collapse: collapse }
 th, td { border-bottom: 1px solid #67432430; padding: 7px 0 }
-#usb { display: inline-flex; margin-right: 10px }
+#direct { display: inline-flex; margin-right: 10px }
 #status { font-size: 12px }
 @media(max-width: 1000px), (max-height: 630px) {
   body, footer { font-size: 13px }
@@ -148,3 +148,74 @@ input[type=range] { cursor: pointer; accent-color: #a9512f; width: 100%; margin:
 .mass { margin-left: 14px; margin-right: auto; font-size: 14px }
 @media(max-width:1050px){.forms,.mass { font-size:0; margin-left:4px } #info{display:none}}
 @media(max-width:520px){header b{font-size:0}header b svg{display:inline;width:26px;margin:0}.device{gap:3px}select{margin-left:0}.mass,.forms{margin:0}}
+
+.clay-state, .transport { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; font-variant-numeric: tabular-nums }
+.clay-state { margin-top: 12px }
+#condition { color: #396257; font-weight: 600 }
+#condition[data-level=warn] { color: #93530a }
+#condition[data-level=danger] { color: #ac331f }
+.speed { margin-top: 3vh }
+#rpm { float: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums }
+.transport { margin-top: 8px; justify-content: space-between }
+#power { padding: 6px 13px; background: #fff9ed9c }
+#powerKey { font-weight: bold; color: #935132 }
+#speedKeys { font-weight: 600 }
+.camera { margin-top: 2.5vh }
+@media(max-height:730px), (max-width:1050px) {
+  #height, #value { font-size: 30px }
+  .measurement { margin: 3px 0 2.2vh }
+  .speed, .camera { margin-top: 2vh }
+  .transport { gap: 6px; margin-top: 4px }
+  .force { margin: 8px 0 }
+  .clay-state { margin-top: 8px }
+  #power { padding: 5px 10px }
+}
+@media(max-aspect-ratio:1/1) {
+  .clay-state { position: absolute; top: 61vh; left: 62vw; width: 31vw; font-size: 12px }
+  section { top: 11%; width: 29% }
+  .speed,.camera { margin-top: 1vh }
+  .measurement { margin-bottom: 1vh }
+  #speedKeys { display: none }
+}
+.usb-panel { border-block: 1px solid #67432430; padding: 14px 0; margin: 12px 0 20px }
+.usb-panel p { margin: 6px 0 10px }
+.usb-panel label { white-space: nowrap }
+#status:not(:empty) { display: block; margin-top: 8px }
+button.primary, button.primary:hover:not(:disabled) { background: #914321; color: #fff9f0 }
+.history #finishKey { color: inherit }
+.cutting main aside, .cutting footer, .cutting .forms, .cutting .mass, .cutting .device button { display:none }
+.cutting section { pointer-events:none; opacity:.65 }
+#cutPanel button { margin-top:14px; touch-action:none }
+#cutPanel progress { width:100%; accent-color:#914321 }
+#pullWire:active { transform: translateY(2px) }
+#savePiece { float:none; display:grid; gap:14px }
+#preview { width:100%; height:200px; object-fit:contain; background:#f5ead9; border-radius:14px }
+#pieceName { width:100%; margin-top:6px; box-sizing:border-box; font:inherit; font-size:17px; padding:10px 12px; border:1px solid #d2b69f; border-radius:10px }
+#savePiece p { margin:0 }
+.actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+#gallery { width:min(620px,95%) }
+#pieces article { display:flex; align-items:center; gap:16px; padding:12px 0; border-top:1px solid #67432430 }
+#pieces img { width:112px; border-radius:10px; background:#f5ead9 }
+#pieces h3 { margin:0; font:normal 21px Georgia, serif; overflow-wrap:anywhere }
+#pieces p { margin:6px 0 10px }
+#pieces button { padding:6px 12px; font-size:13px }
+#saveError { color:#a32e1f }
+@media(max-width:1150px) {
+  #info { display:none }
+  .bindings { gap:1.3vw }
+  .history { gap:6px }
+  .history button { padding:8px 11px }
+}
+@media(max-width:940px) {
+  .device { gap:5px }
+  .history span { display:none }
+  .bindings { max-width:58% }
+}
+@media(max-width:610px) {
+  .history, .bindings { gap:4px }
+  #settings svg { display:block }
+  #settings { font-size:0; gap:0 }
+  #pieces img { width:78px }
+  header { gap:4px }
+  .cutting section { display:none }
+}

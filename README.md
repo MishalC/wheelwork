@@ -4,7 +4,7 @@ A Three.js pottery wheel for laptops. Start with a centered lump, open it and dr
 
 ## Run on Windows 11 or macOS
 
-If you have the standalone build, open `Wheelwork.html` directly in Chrome or Edge. No server, sign-in or installation is needed. Click the game and press a controller button. Use the development version below if the browser restricts USB permissions for local files.
+If you have the standalone build, open `Wheelwork.html` directly in Chrome or Edge. No server, sign-in or installation is needed. Click the game and press a controller button. Use the development version below if the browser restricts controller permissions for local files.
 
 ### Build from source
 
@@ -22,8 +22,13 @@ Install Node.js 22.12 or newer. In the project folder run `npm ci` and then `npm
 | Next tool / wet hands | R1 / L1 | T / Space |
 | Switch shape / change color | D-pad up/down or left/right | Starting shape menu / swatches |
 | Decrease / increase weight | L3 / R3 | Clay menu |
+| Decrease / increase wheel speed | Right stick left/right | Left / right arrow |
+| Stop or resume the wheel | Cross | X |
 | Raise / lower camera | Right stick up/down | Up / down arrow |
 | Undo stroke / reset current form | Square / Triangle | Z / R |
+| Start or cancel a cut | Circle | F |
+| Draw the wire through the foot | Hold L2 + R2 and move the left stick down | Hold S |
+| Save from the name dialog | Cross | Enter |
 
 For a vase, start a steady pull at the foot. At the rim, release both triggers and move the stick down. Repeat with a lighter squeeze. Widen the belly with R2, then move up and narrow the neck with L2. The wall reading is the radial thickness at the gold guide.
 
@@ -35,15 +40,33 @@ Choose Lump to throw from scratch, or Cup, Bowl, Vase or Plate for an opened sta
 
 Once the center is open, use Hands to shape, Rib to smooth with either trigger, or Brush to apply a band with R2 and erase with L2. Widen the brush stroke with more pressure. Each band wraps the inside and outside of the same clay rings. Wet hands for smoother, easier shaping. Moisture dries gradually and falls faster when pressing the clay. The camera starts at 35 degrees and adjusts from 10 to 70 degrees.
 
+## Wheel speed and wet clay
+
+The motor starts at 45 RPM. Adjust it from 0 to 150 RPM and watch the actual speed as the wheel accelerates or coasts. Heavier pieces take longer to respond. Speed affects how quickly pressure opens, shapes, smooths and paints clay. The wheel must be turning for those actions. Gravity still acts after it stops.
+
+Hand moisture and clay wetness are separate. A splash lubricates your hands. Repeated splashes soften the clay and can weaken the walls. Watch the condition below Wet hands and the red warning ring. When the clay is unstable, slow down, switch to Rib and press a trigger to take off excess water. Narrow a thin area with L2. Undo gives an unstable piece four seconds to recover before it can start sagging again.
+
+## Cutting and saving
+
+Once the center is open, select Cut & save. The wheel coasts to a stop. Tension the wire with both triggers and pull the left stick toward you, or hold S or the on-screen button. Release to pause. Use Circle or Back to wheel to cancel. After the cut, enter a name or accept the default and save to the shelf.
+
+Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Wheelwork save.
+
 ## Controller feedback
 
 Controls includes independent wheel and clay intensity sliders and a test pulse. Set both sliders to zero to mute game rumble. A gentle vibration follows the spinning wheel. With contact, the two motors also vary with pressure, thickness, wetness and tool. Feedback stops on loss of focus or when the dialog opens. The FPS meter counts rendered frames using real elapsed time.
 
-Analog pressure works through the standard Gamepad API. Rumble depends on browser and driver support. For experimental trigger resistance, connect a standard DualSense over USB and choose Controls → Toggle USB resistance. Allow the device in the browser prompt. Use a top-level localhost or HTTPS tab. Disable resistance before disconnecting and unplug if force persists. Native waveform haptics and Bluetooth adaptive triggers are not implemented.
+Standard controls and analog pressure use the Gamepad API. The browser may provide rumble on its own. For direct motor control and optional adaptive trigger resistance, use a standard PS5 DualSense with a current desktop Chrome or Edge tab on HTTPS or localhost.
+
+1. Plug in a USB data cable, or unplug it and pair over Bluetooth. With the controller off, hold Create + PS until the light flashes. Select Wireless Controller or DualSense in Windows or macOS Bluetooth settings.
+2. Focus the game and press a controller button. In Controls, choose Connect DualSense and allow the controller in the browser picker. The game detects USB or Bluetooth from the device's output reports.
+3. Select Test rumble. Enable Adaptive triggers if desired. Disconnect in Controls before switching connection types. Reconnect after refreshing the page.
+
+If the picker is empty or output fails, close other games and controller software such as Steam or DS4Windows. Check site permissions for HID devices, then reconnect. Try USB if wireless output is unavailable. Compatibility depends on the controller firmware, operating system and browser. The game uses vibration motors and trigger resistance. Native audio-driven haptic waveforms are outside this build.
 
 ## Model and tests
 
-One scene unit represents 10 cm. During opening, a volume-corrected profile rolls the center down to a protected floor. During pulling, the wall is modeled as 64 bands of clay with fixed shares of the available material. As the two fingers rise, pinching reduces local cross-sectional area. Signed frustum volumes set band heights, including compensation for the rounded lip. Unequal pressure shifts the radius. The model assumes rotational symmetry, a fixed wheel speed and plastic deformation with limits on stretch and bore. It does not simulate free-form folds, tearing or gravity-driven collapse. Surface grain and small irregularities are visual.
+One scene unit represents 10 cm. During opening, a volume-corrected profile rolls the center down to a protected floor. During pulling, the wall is modeled as 64 bands of clay with fixed shares of the available material. As the two fingers rise, pinching reduces local cross-sectional area. Signed frustum volumes set band heights, including compensation for the rounded lip. Unequal pressure shifts the radius. Each band carries the material above it. A simplified yield threshold combines load, wall thickness, centrifugal force and clay wetness. Sustained overload shortens and spreads the weak bands and displaces the stack above them sideways. Circular sections keep their volume as they lean. This is a game approximation without tearing or free-form folds. Surface grain and small irregularities are visual.
 
 Run `npm run standalone` to create the self-contained `dist/Wheelwork.html` with the standard studio. Run `npm test` for model and input tests, or `npm run build` for a production build.
 
@@ -51,4 +74,4 @@ Optional Blender environment: export the surroundings as `public/studio.glb` (Bl
 
 ## Private live version
 
-The private Site uses the standalone build plus a version marker. From this Cloud workspace, run `npm run stage-live` to run tests and regenerate the two deployment files in the existing Sites checkout. Publish the resulting revision with Sites. A visible tab checks for new releases every 30 seconds and when you return to it. It waits for a pause in input with Controls closed, then transfers the current form, material, paint, weight, moisture, tool, camera and undo stack through tab session storage. This transfer is specific to live updates. A manual reload or closing the tab can discard the piece. Browser USB permission may need to be reconnected after a reload.
+The private Site uses the standalone build plus a version marker. From this Cloud workspace, run `npm run stage-live` to run tests and regenerate the two deployment files in the existing Sites checkout. Publish the resulting revision with Sites. A visible tab checks for new releases every 30 seconds and when you return to it. It waits for a pause in input with dialogs closed and the wire put away, then transfers the current form, material, paint, weight, moisture, lean, wheel speed, tool, camera and undo stack through tab session storage. This transfer is specific to live updates. A manual reload or closing the tab can discard an unsaved piece. Reconnect direct controller feedback after a reload.

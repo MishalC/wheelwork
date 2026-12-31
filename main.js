@@ -1,14 +1,16 @@
+import { finishing } from './finish.js'
 import { Throwing } from './throwing.js'
 import { studio } from './studio.js'
 import { Clay, shapes, pigments, maxMass } from './clay.js'
 import { frameMeter } from './rumble.js'
 import { watchRelease } from './updates.js'
-import { controls, feedback, analog } from './controller.js'
+import { controls, feedback, rightStick } from './controller.js'
 
 const game = new Throwing()
 const view = studio(game.clay)
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]))
-const dialog = document.querySelector('dialog')
+const dialog = ui.controls
+const modal = () => document.querySelector('dialog[open]')
 const vibrate = feedback(ui, getPad)
 const keys = new Set()
 let drag = null
@@ -27,7 +29,9 @@ ui.mass.onchange = () => {
   game.clay.mass = Number(ui.mass.value)
   ui.mass.blur()
 }
-function wet() { game.moisture = 1 }
+function wet() { game.wet() }
+ui.speed.oninput = () => game.wheel.set(Number(ui.speed.value))
+ui.power.onclick = () => game.wheel.toggle()
 ui.wet.onclick = wet
 ui.camera.oninput = () => { angle = Number(ui.camera.value) }
 function chooseTool(tool) {
@@ -46,9 +50,16 @@ ui.settings.onclick = () => {
   dialog.showModal()
 }
 addEventListener('keydown', e => {
-  if (dialog.open || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+  if (modal() || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
   if (e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.code.startsWith('Arrow'))) return
-  if (e.code === 'Space') { e.preventDefault(); wet() }
+  if (finish.wire) {
+    if (e.code === 'Escape' || e.code === 'KeyF') finish.cancel()
+    if (e.code === 'KeyS') keys.add(e.code)
+    return
+  }
+  if (e.code === 'KeyF') { keys.clear(); finish.begin() }
+  else if (e.code === 'Space') { e.preventDefault(); wet() }
+  else if (e.code === 'KeyX') game.wheel.toggle()
   else if (e.code === 'KeyT') chooseTool(cycle(tools,game.tool))
   else if (e.code === 'KeyZ') game.undo()
   else if (e.code === 'KeyR') game.reset()
@@ -63,7 +74,7 @@ addEventListener('blur', () => {
 
 const { canvas } = view
 canvas.onpointerdown = e => {
-  if (drag || e.button !== 0) return
+  if (finish.wire || drag || e.button !== 0) return
   const hit = view.hit(e.clientX, e.clientY)
   if (!hit) return
   canvas.setPointerCapture(e.pointerId)
@@ -102,6 +113,23 @@ function mouseInput() {
 
 const colors = { Terracotta: '#b96140', Porcelain: '#eddfc9', Celadon: '#749888', Basalt: '#494341' }
 let body = 'Terracotta'
+const finish = finishing(ui, game, view, colors, () => body, (clay, material) => {
+  game.remember(game.clay)
+  game.clay = clay
+  game.clearFailure()
+  game.grace = 4
+  game.wheel.set(0)
+  game.wheel.rpm = 0
+  body = material
+  chooseTool('Hands')
+}, () => {
+  game.reset('Lump')
+  chooseTool('Hands')
+})
+for (const element of [ui.shelf, ui.finish, ui.newLump]) {
+  element.addEventListener('click', () => { keys.clear(); drag = null })
+}
+
 function palette() {
   const brush = game.tool === 'Brush'
   ui.paletteLabel.textContent = brush ? 'Paint' : 'Clay body'
@@ -145,6 +173,11 @@ function showControls(pad) {
   if (name === lastDevice) return
   lastDevice = name
   label(ui.info, name)
+  label(ui.speedKeys, pad ? 'R stick ↔' : '← →')
+  label(ui.powerKey, pad ? '×' : 'X')
+  label(ui.finishKey, pad ? '○' : 'F')
+  label(ui.saveKey, pad ? '×' : 'Enter')
+  label(ui.lumpKey, pad ? '×' : '')
   ui.info.classList.toggle('connected', !!pad)
   const labels = pad
     ? ['L2','R2','Stick ↕','L2','R2','L2 + R2 + ↑','□','△']
@@ -193,7 +226,27 @@ function showState(pad, input) {
     label(ui.stage, 'Throwing · 0' + stage + ' / 03')
     label(ui.title, ['','Open the center','Pull the walls','Shape the pot'][stage])
   }
+  const { rpm, target } = game.wheel
+  const stopped = !target
+  const danger = game.risk > 1
+  const toggle = pad ? '×' : 'X'
+  const undo = pad ? 'Square' : 'Z'
+  if (stopped) hint = 'Press ' + toggle + ' to spin again. Gravity still acts on the clay.'
+  if (danger) {
+    if (game.buckle) hint = 'The wall is giving way. Press ' + undo + ' to undo.'
+    else if (stopped) hint = 'Gravity is pulling the wall down. Press ' + undo + ' to undo or restart at low speed.'
+    else if (clay.water > .66) hint = 'Slow down and use the rib to remove excess water.'
+    else hint = 'Slow the wheel and narrow the thin area, or press ' + undo + ' to undo.'
+  } else if (game.condition === 'Too wet' && !stopped) {
+    hint = 'The clay is too wet. Use the rib to remove water before pulling again.'
+  }
   label(ui.hint, hint)
+  label(ui.saturation, Math.round(clay.water * 100) + '%')
+  label(ui.condition, game.condition)
+  ui.condition.dataset.level = danger ? 'danger' : game.condition === 'Stable' ? 'ok' : 'warn'
+  label(ui.rpm, Math.round(rpm) + ' RPM')
+  if (+ui.speed.value !== Math.round(target)) ui.speed.value = Math.round(target)
+  label(ui.powerAction, stopped ? 'Start' : 'Stop')
   label(ui.water, Math.round(game.moisture * 100) + '%')
   label(ui.degrees, Math.round(angle) + '°')
   if (+ui.camera.value !== Math.round(angle)) ui.camera.value = Math.round(angle)
@@ -212,6 +265,7 @@ function showState(pad, input) {
   label(ui.unit, opening ? '%' : 'mm')
   label(ui.outerAction, opening ? 'Open' : brush ? 'Paint' : rib ? 'Smooth' : 'Widen')
   ui.undo.disabled = !game.strokes.length
+  ui.finish.disabled = opening
   ui.left.style.width = input.left * 100 + '%'
   ui.right.style.width = input.right * 100 + '%'
 }
@@ -220,7 +274,19 @@ let prev = 0, last = {}, held = [], lastInput = 0
 function shortcuts(pad, dt, paused) {
   const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
   const tapped = i => down[i] && !held[i]
-  if (!paused) {
+  if (document.hasFocus() && ui.saveDialog.open) {
+    if (tapped(0)) ui.savePiece.requestSubmit()
+    else if (tapped(1)) ui.saveDialog.close()
+  } else if (document.hasFocus() && ui.gallery.open) {
+    if (tapped(1)) ui.gallery.close()
+    else if (tapped(0)) ui.newLump.click()
+  } else if (!paused && tapped(1)) {
+    keys.clear()
+    drag = null
+    if (finish.wire) finish.cancel()
+    else finish.begin()
+  } else if (!paused && !finish.wire) {
+    if (tapped(0)) game.wheel.toggle()
     if (tapped(4)) wet()
     if (tapped(5)) chooseTool(cycle(tools, game.tool))
     if (tapped(10) || tapped(11)) {
@@ -238,15 +304,18 @@ function shortcuts(pad, dt, paused) {
       const buttons = [...ui.colors.children]
       cycle(buttons, ui.colors.querySelector('[aria-pressed=true]'), tapped(14) ? -1 : 1).click()
     }
-    const rise = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown')) - analog(pad?.axes[3] ?? 0, .15)
+    const stick = rightStick(pad)
+    const speed = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')) || stick.speed
+    if (speed) game.wheel.set(game.wheel.target + speed * 75 * dt)
+    const rise = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown')) || stick.rise
     angle = Math.min(70, Math.max(10, angle + rise * 35 * dt))
-    if (rise || down.some(Boolean)) lastInput = performance.now()
+    if (speed || rise || down.some(Boolean)) lastInput = performance.now()
   }
   held = down
 }
 
 const saved = watchRelease(game, () => ({ angle, body }), () =>
-  !dialog.open && !drag && !keys.size && performance.now() - lastInput > 2500)
+  !modal() && !finish.wire && !drag && !keys.size && performance.now() - lastInput > 2500)
 if (saved) {
   angle = saved.angle
   body = saved.body
@@ -261,24 +330,28 @@ view.animate(time => {
   const dt = Math.min(.10, (time - prev) / 1000)
   prev = time
   const pad = getPad()
-  const paused = !document.hasFocus() || document.hidden || dialog.open
+  const paused = !document.hasFocus() || document.hidden || !!modal()
   shortcuts(pad, dt, paused)
   const buttons = controls(pad, keys)
   const input = paused ? {left: 0, right: 0, lift: 0} : drag ? mouseInput() : buttons
-  if (!paused) {
+  if (!paused && !finish.wire) {
     if (buttons.reset && !last.reset) game.reset()
     else if (buttons.undo && !last.undo) game.undo()
   }
   last = buttons
-  if (!paused) game.step(dt, input)
-  const pressure = Math.max(input.left, input.right)
+  if (!paused) {
+    if (finish.wire) finish.advance(dt, input, keys, pad)
+    else game.step(dt, input)
+  }
+  const pressure = finish.wire ? finish.wire.tension : game.wheel.rpm > 0 ? Math.max(input.left, input.right) : 0
   if (pressure || input.lift) lastInput = performance.now()
   showControls(pad)
   showState(pad, input)
-  const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture)
+  const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture, game.wheel.angle, game.risk > 1, finish.wire)
+  finish.afterRender()
   vibrate(pad, time, {
-    angle: rotation, paused, pressure, gauge: (game.clay.contact.gauge || .48) * game.clay.scale,
-    tool: game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
+    angle: rotation, rpm: game.wheel.rpm, paused, pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
+    tool: finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right
   })
   const fps = meter(time)
