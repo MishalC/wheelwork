@@ -1,4 +1,4 @@
-import { Clay } from './clay.js'
+import { Clay, initialOffset } from './clay.js'
 import { Wheel, NORMAL_RPM } from './wheel.js'
 
 export class Throwing {
@@ -12,6 +12,7 @@ export class Throwing {
   stressBand = 0
   pigment = '#254d95'
   moisture = .6
+  openingDelay = 0
   pressing = false
   waitForRelease = false
   openedWithRight = false
@@ -65,6 +66,7 @@ export class Throwing {
   }
 
   stop() {
+    this.openingDelay = 0
     this.waitForRelease = this.pressing || this.openedWithRight
     this.pressing = false
     this.openedWithRight = false
@@ -152,6 +154,7 @@ export class Throwing {
       this.wheel.set(0)
       return false
     }
+    if (!right || left) this.openingDelay = 0
     if (!left && !right) {
       this.waitForRelease = false
       this.openedWithRight = false
@@ -162,6 +165,33 @@ export class Throwing {
     const blocked = this.waitForRelease || this.openedWithRight
     const speed = this.wheel.rpm / NORMAL_RPM
     const work = blocked ? 0 : Math.min(1.35, Math.sqrt(speed))
+    if (this.clay.open === 0 && !blocked) {
+      if (left) {
+        // A steady pair of hands draws the spinning mass inward. Unequal
+        // pressure leaves a residual error proportional to the imbalance.
+        const clay = this.clay
+        const grip = Math.min(left,right)
+        const imbalance = Math.abs(left-right)
+        const target = initialOffset*Math.max(0,imbalance-.08)
+        const travel = dt*work*grip*.095 / Math.sqrt(clay.scale)
+        const next = Math.max(target,clay.eccentricity-travel)
+        if (travel && next < clay.eccentricity) {
+          if (!this.pressing) this.remember(new Clay(clay))
+          this.pressing = true
+          clay.eccentricity = next < .002 ? 0 : next
+          return true
+        }
+        return false
+      }
+      if (right && work) {
+        // Allow for staggered trigger presses and releases.
+        this.openingDelay += dt
+        if (this.openingDelay <= .20) return false
+        dt = this.openingDelay-.20
+        this.openingDelay = 0
+        this.pressing = false
+      }
+    }
     const opening = this.clay.open < 1
     const tool = opening ? 'Hands' : this.tool
     const pressure = work * (opening ? right : Math.max(left, right))

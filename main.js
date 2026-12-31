@@ -1,7 +1,7 @@
 import { finishing } from './finish.js'
 import { Throwing } from './throwing.js'
 import { studio } from './studio.js'
-import { Clay, shapes, patterns, pigments, maxMass } from './clay.js'
+import { initialOffset, Clay, shapes, patterns, pigments, maxMass } from './clay.js'
 import { frameMeter } from './rumble.js'
 import { watchRelease } from './updates.js'
 import { controls, feedback, rightStick } from './controller.js'
@@ -75,6 +75,10 @@ ui.settings.onclick = () => {
   dialog.showModal()
 }
 addEventListener('keydown', e => {
+  if (!e.repeat && ui.kiln.open && !ui.manual.hidden && ['KeyA','KeyD','KeyS','KeyW'].includes(e.code)) {
+    keys.add(e.code)
+    return
+  }
   if (modal() || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
   if (e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.code.startsWith('Arrow'))) return
   if (finish.wire) {
@@ -92,6 +96,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyR') game.reset()
   else keys.add(e.code)
 })
+ui.kiln.addEventListener('close', () => keys.clear())
 addEventListener('keyup', e => keys.delete(e.code))
 addEventListener('blur', () => {
   keys.clear()
@@ -115,7 +120,7 @@ canvas.onpointerdown = e => {
       else hi = clay.hand
     }
   }
-  drag = { hand: clay.hand, x: e.clientX, y: e.clientY, dx: 0, dy: 0, side: hit.x < 0 ? -1 : 1, opening: clay.open < 1 }
+  drag = { center:clay.open===0 && clay.eccentricity>0, hand: clay.hand, x: e.clientX, y: e.clientY, dx: 0, dy: 0, side: hit.x < 0 ? -1 : 1, opening: clay.open < 1 }
 }
 canvas.onpointermove = e => {
   if (!drag) return
@@ -125,6 +130,7 @@ canvas.onpointermove = e => {
 canvas.onlostpointercapture = canvas.onpointerup = () => { drag = null }
 
 function mouseInput() {
+  if (drag.center) return { left:1, right:1, lift:0 }
   if (drag.opening) return { left: 0, right: 1, lift: 0 }
   if (game.tool !== 'Hands') {
     const clay = game.clay
@@ -216,6 +222,7 @@ function showControls(pad) {
 
 function showState(pad, input) {
   const clay = game.clay
+  const centering = clay.open === 0 && clay.eccentricity > 0
   const opening = clay.open < 1
   const stage = opening ? 1 : clay.height < 1.55 ? 2 : 3
   const { gauge } = clay.contact
@@ -264,6 +271,17 @@ function showState(pad, input) {
     label(ui.stage, 'Throwing · 0' + stage + ' / 03')
     label(ui.title, ['','Open the center','Pull the walls','Shape the pot'][stage])
   }
+  if (centering) {
+    label(ui.stage,'Wheel preparation')
+    label(ui.title,'Center the clay')
+    hint = pad ? 'Squeeze L2 + R2 evenly until the wobble stops. R2 alone opens early and leaves uneven walls.' :
+      'Hold A + D together or hold the lump to center it. D alone opens early with uneven walls.'
+    if (input.left && input.right && Math.abs(input.left-input.right) > .08)
+      hint = (input.left > input.right ? 'Increase R2' : 'Increase L2') + ' to match the pressure on both sides.'
+  } else if (clay.open === 0) {
+    label(ui.stage,'Centered')
+    hint = pad ? 'Release both triggers. Hold R2 alone to open the well.' : 'Release, then hold D or press the lump again to open it.'
+  }
   const { rpm, target } = game.wheel
   const stopped = !target
   const danger = game.risk > 1
@@ -289,8 +307,9 @@ function showState(pad, input) {
   }
   label(ui.hint, hint)
   label(ui.saturation, Math.round(clay.water * 100) + '%')
-  label(ui.condition, game.condition)
-  ui.condition.dataset.level = danger || clay.failure || game.stress > .5 ? 'danger' : game.condition === 'Stable' ? 'ok' : 'warn'
+  const uneven = clay.eccentricity > 0 && game.condition === 'Stable'
+  label(ui.condition, uneven ? (centering ? 'Off center' : 'Uneven wall') : game.condition)
+  ui.condition.dataset.level = danger || clay.failure || game.stress > .5 ? 'danger' : game.condition === 'Stable' && !uneven ? 'ok' : 'warn'
   label(ui.rpm, Math.round(rpm) + ' RPM')
   if (+ui.speed.value !== Math.round(target)) ui.speed.value = Math.round(target)
   label(ui.powerAction, stopped ? 'Start' : 'Stop')
@@ -304,12 +323,15 @@ function showState(pad, input) {
     for (let kg = .5; kg <= maxMass(clay.form); kg += .25) ui.mass.add(new Option(kg + ' kg', kg))
   }
   if (+ui.mass.value !== clay.mass) ui.mass.value = clay.mass
-  ui.pullBinding.hidden = !opening && (brush || rib || carve)
-  label(ui.innerAction, opening ? 'Narrow' : brush ? 'Erase' : carve ? 'Channel' : rib ? 'Smooth' : 'Narrow')
+  ui.pullBinding.hidden = opening || brush || rib || carve
+  label(ui.innerKey,clay.open===0 ? (pad ? 'L2 + R2' : 'A + D') : pad ? 'L2' : 'A')
+  label(ui.innerAction, clay.open===0 ? 'Center' : opening ? 'Narrow' : brush ? 'Erase' : carve ? 'Channel' : rib ? 'Smooth' : 'Narrow')
   label(ui.height, (clay.height * clay.scale * 10).toFixed(1))
-  label(ui.detail, opening ? 'Opening' : 'Wall thickness')
-  label(ui.value, opening ? String(Math.floor(clay.open * 100)) : (gauge * clay.scale * 100).toFixed(1))
-  label(ui.unit, opening ? '%' : 'mm')
+  const variation = clay.wallVariation(gauge)
+  const thickness = gauge + variation*Math.cos(game.wheel.angle)
+  label(ui.detail, centering ? 'Axis offset' : opening ? 'Opening' : 'Wall thickness')
+  label(ui.value, centering ? (clay.eccentricity*clay.scale*100).toFixed(1) : opening ? String(Math.floor(clay.open * 100)) : (thickness * clay.scale * 100).toFixed(1))
+  label(ui.unit, opening && !centering ? '%' : 'mm')
   label(ui.outerAction, opening ? 'Open' : brush ? 'Paint' : carve ? 'Groove' : rib ? 'Press' : 'Widen')
   ui.undo.disabled = !game.strokes.length
   ui.finish.disabled = opening || !!clay.failure
@@ -404,6 +426,8 @@ view.animate(time => {
   const paused = !document.hasFocus() || document.hidden || !!modal()
   shortcuts(pad, dt, paused)
   const buttons = controls(pad, keys)
+  if (ui.kiln.open && keys.has('KeyD')) buttons.right = .55
+  const kilnForce = ui.kiln.open && document.hasFocus() && !document.hidden ? finish.control(dt,buttons) : 0
   const input = paused ? {left: 0, right: 0, lift: 0} : drag ? mouseInput() : buttons
   if (!paused && !finish.wire) {
     if (buttons.reset && !last.reset) game.reset()
@@ -419,10 +443,10 @@ view.animate(time => {
   showControls(pad)
   showState(pad, input)
   const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture, game.wheel.angle, game.risk > 1 || game.stress > .5, finish.wire,
-    game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside')
+    game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused)
   finish.afterRender()
   vibrate(pad, time, {
-    angle: rotation, rpm: game.wheel.rpm, paused, pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
+    wobble:game.clay.eccentricity/initialOffset, angle: rotation, rpm: ui.kiln.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
     tool: finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right
   })

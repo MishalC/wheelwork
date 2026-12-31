@@ -106,6 +106,7 @@
     <table>
       <thead><tr><th>Action</th><th>DualSense</th><th>Keyboard</th></tr></thead>
       <tbody>
+        <tr><td>Center the lump</td><td>L2 + R2 evenly</td><td>A + D</td></tr>
         <tr><td>Open the lump</td><td>Hold R2</td><td>Hold D</td></tr>
         <tr><td>Move hands</td><td>Left stick ↕</td><td>W / S</td></tr>
         <tr><td>Pull the wall up</td><td>L2 + R2 + stick ↑</td><td>A + D + W</td></tr>
@@ -157,15 +158,19 @@
     <div id="bath"><canvas width="480" height="480" id="sample" aria-label="Glazed pottery"></canvas></div>
     <div class="actions" id="recipes">
       <label>Glaze <select id="glaze"></select></label>
-      <label>Dip from rim <select id="depth"><option value=".25">25%</option><option value=".5">50%</option><option value=".75">75%</option><option value="1" selected>Full</option></select></label>
+      <label>Depth limit <select id="depth"><option value=".25">25%</option><option value=".5">50%</option><option value=".75">75%</option><option value="1" selected>Full</option></select></label>
       <button id="dip">Dip pot</button>
       <label>Firing <select id="program"><option>Slow</option><option selected>Standard</option><option>Fast</option></select></label>
       <button id="rinse">Rinse</button>
       <span id="kilnPad" hidden>↔ Glaze · L1/R1 Depth · ↕ Firing · × Dip · △ Rinse · □ Fire</span>
     </div>
-    <label>Viewing angle <input id="elevation" type="range" min="5" max="88" value="30"></label>
+    <div id="manual" hidden>
+      <div class="actions"><button id="decrease"></button><button id="increase"></button></div>
+      <p id="guidance"></p>
+    </div>
+    <label id="viewAngle">Viewing angle <input id="elevation" type="range" min="5" max="88" value="30"></label>
     <progress id="heat" hidden max="1"></progress><p id="firing" role="status"></p>
-    <button class="primary" id="fire">Fire a copy</button>
+    <button class="primary" id="fire">Load kiln</button>
     <div id="kilnError" role="alert"></div>
   </dialog>
   <div id="update" hidden role="status"></div>

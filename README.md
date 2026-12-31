@@ -1,6 +1,6 @@
 # Wheelwork
 
-A Three.js pottery wheel for laptops. Start with a centered lump, open it and draw up the walls.
+A Three.js pottery wheel for laptops. Center a wobbling lump, open it and draw up the walls.
 
 Play it at https://mishalc.github.io/wheelwork/ in desktop Chrome or Edge.
 
@@ -16,6 +16,7 @@ Install Node.js 22.12 or newer. In the project folder run `npm ci` and then `npm
 
 | Action | DualSense | Keyboard |
 | --- | --- | --- |
+| Center a spinning lump | Match L2 and R2 pressure | Hold A + D |
 | Press into the center until a well opens | Hold R2 | Hold D |
 | Pinch the wall and pull upward | L2 + R2 and left stick up | A + D + W |
 | Move the contact ring without reshaping | Release triggers and move left stick up or down | W / S |
@@ -34,7 +35,7 @@ Install Node.js 22.12 or newer. In the project folder run `npm ci` and then `npm
 
 For a vase, start a steady pull at the foot. At the rim, release both triggers and move the stick down. Repeat with a lighter squeeze. Widen the belly with R2, then move up and narrow the neck with L2. The wall reading is the radial thickness at the gold guide.
 
-With a mouse, press and hold on the lump until it opens, then release. Drag upward from near the base and hold to raise the walls. Drag sideways toward or away from the center to shape them. Clay swatches change the appearance.
+Release both triggers once centered. Pressing R2 alone early locks in the remaining wobble. Uneven walls are thinner on one side, increasing the risk of collapse or cracking. With a mouse, hold the lump to center it, release, then hold again until it opens, then release. Drag upward from near the base and hold to raise the walls. Drag sideways toward or away from the center to shape them. Clay swatches change the appearance.
 
 ## Shapes and tools
 
@@ -65,7 +66,9 @@ Once the center is open, select Cut & save. The wheel coasts to a stop. Tension 
 
 Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Wheelwork save.
 
-Choose Glaze & fire on the shelf. Select a bath and a depth measured from the rim. Dip up to three times, or rinse to try a different glaze. Set a slow, standard or fast schedule and fire a copy. Keep the dialog open during the cycle. Inspect the cooled piece and export its 3D model, including any crack. Your original stays on the shelf.
+On the shelf choose a piece with the D-pad and press Square for Glaze & fire. Choose a glaze with left/right, set a depth limit with L1/R1 and a firing schedule with up/down. Cross starts dipping. Push the left stick down to immerse the piece, then pull up until clear. Each coat retains the depth you reached. Repeat up to three times or press Triangle to rinse.
+
+Press Square to load the kiln. Squeeze R2 halfway to dry and heat the pot. Release near 1180 °C, then use R2 to heat and L2 to vent as needed to stay within 1145–1215 °C. Let the piece cool naturally or use L2 to accelerate cooling at the risk of cracking. Keyboard controls are S/W for immersion and withdrawal, D/A for heat and vent. Hold the corresponding on-screen buttons for mouse control.
 
 The game uses a simplified single firing. Each ring heats and cools according to its thickness. Moisture, uneven heating, carved grooves, lean, stretching and glaze thickness contribute to stress. If peak stress reaches the failure threshold, a visible crack appears at the weakest band. The result shows the cause and the height above the original foot. Firing uses a fixed 10% linear shrinkage. Glaze color affects appearance, while coat count and dip depth affect firing. Temperatures and times are gameplay parameters.
 

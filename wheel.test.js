@@ -238,3 +238,46 @@ test('Rib pressure shapes from the active face', () => {
   }
   assert.ok(shape(true)-shape(false)>.04)
 })
+
+test('Centering needs a spinning wheel and balanced triggers, and can be undone', () => {
+  const g = new Throwing()
+  const initial = g.clay.eccentricity
+  const squeeze = {...idle,left:1,right:1}
+  assert.ok(initial>0)
+  g.wheel.rpm = 0
+  g.wheel.set(0)
+  run(g,3,squeeze)
+  assert.equal(g.clay.eccentricity,initial)
+  g.wheel.toggle()
+  run(g,.1,{...idle,right:1})
+  run(g,4,{...squeeze,left:.5})
+  const partial = g.clay.eccentricity
+  assert.ok(partial>0 && partial<initial)
+  run(g,.1)
+  run(g,3,squeeze)
+  assert.equal(g.clay.open,0)
+  assert.equal(g.clay.eccentricity,0)
+  g.undo()
+  assert.equal(g.clay.eccentricity,partial)
+})
+
+test('Opening early preserves uneven walls through pulling, shelf reload and firing', () => {
+  const shape = centered => {
+    const g = new Throwing()
+    if (centered) run(g,3,{...idle,left:1,right:1})
+    run(g,.1)
+    run(g,2,{...idle,right:1})
+    run(g,2,{left:1,right:1,lift:1})
+    return restore(JSON.parse(JSON.stringify(pack(g.clay))))
+  }
+  const good = shape(true), uneven = shape(false)
+  assert.equal(good.ringOffset(32),good.ringOffset(32,true))
+  assert.ok(uneven.ringOffset(32)>uneven.ringOffset(32,true))
+  assert.ok(uneven.ringOffset(64)>uneven.ringOffset(0))
+  assert.ok(uneven.stability(45).peak>good.stability(45).peak)
+  assert.ok(Math.abs(volume(good.section)-volume(uneven.section))<1e-8)
+  const old = pack(uneven)
+  delete old.eccentricity
+  assert.equal(restore(old).eccentricity,0)
+  assert.equal(Clay.blank('Vase').eccentricity,0)
+})

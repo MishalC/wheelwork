@@ -1,12 +1,12 @@
-import { Clay, shapes, maxMass, pigments, patterns } from './clay.js'
+import { initialOffset, Clay, shapes, maxMass, pigments, patterns } from './clay.js'
 
 const key = 'wheelwork.handoff.v1'
 
 export function pack(clay) {
-  const {form,mass,open,hand,mean,strain,paint,water=.4,lean=Array(65).fill(0),
+  const {form,mass,open,eccentricity=open===0 ? initialOffset : 0,hand,mean,strain,paint,water=.4,lean=Array(65).fill(0),
     innerPaint=paint.slice(),outerPattern=Array(65).fill('Band'),innerPattern=Array(65).fill('Band'),
     innerCut=Array(65).fill(0),outerCut=Array(65).fill(0),failure=''} = clay
-  return {form,mass,open,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
+  return {form,mass,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
 }
 
 export function restore(data) {
@@ -22,7 +22,8 @@ export function restore(data) {
     !data.paint.every(x => x === null || Object.values(pigments).includes(x))) throw Error('Incompatible clay state')
   const state = pack(data)
   const rings = (a,check) => Array.isArray(a) && a.length === clay.mean.length && a.every(check)
-  if (![state.innerCut,state.outerCut].every(a=>rings(a,x=>valid(x,0,1))) ||
+  if (!valid(state.eccentricity,0,initialOffset) ||
+      ![state.innerCut,state.outerCut].every(a=>rings(a,x=>valid(x,0,1))) ||
       ![state.innerPattern,state.outerPattern].every(a=>rings(a,x=>patterns.includes(x))) ||
       !rings(state.innerPaint,x=>x===null || Object.values(pigments).includes(x)) ||
       !['','Wall folded','Slumped','Cut through'].includes(state.failure)) throw Error('Invalid surface')

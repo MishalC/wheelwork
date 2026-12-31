@@ -1,4 +1,4 @@
-import { firingProfile } from './kiln.js'
+import { Kiln } from './kiln.js'
 import { pack, restore } from './updates.js'
 import { exportPot, glazes } from './studio.js'
 
@@ -78,6 +78,15 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
   }
 
   for (const name of Object.keys(glazes)) ui.glaze.add(new Option(name,name))
+  let controlKiln, heldControl = 0
+  for (const [button,value] of [[ui.decrease,-1],[ui.increase,1]]) {
+    button.onpointerdown = e => {
+      button.setPointerCapture(e.pointerId)
+      heldControl = value
+    }
+    button.onlostpointercapture = () => { heldControl = 0 }
+  }
+  addEventListener('blur',()=>{ heldControl = 0 })
   function kiln(item, clay) {
     ui.kilnTitle.textContent = item.name
     ui.kilnError.textContent = ''
@@ -86,7 +95,8 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     ui.heat.hidden = true
     ui.kilnStage.textContent = item.finish ? 'Kiln result' : 'Glaze studio'
     let recipe = item.finish
-    let timer
+    ui.manual.hidden = true
+    ui.viewAngle.hidden = false
     function preview() {
       view.previewGlaze(clay,colors[item.body],recipe,+ui.elevation.value,ui.sample)
     }
@@ -112,36 +122,76 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     }
     ui.elevation.onchange = preview
     ui.rinse.onclick = () => { recipe = null; prepare() }
+    function manual(active) {
+      ui.manual.hidden = !active
+      ui.viewAngle.hidden = active
+      ui.recipes.hidden = ui.fire.hidden = active
+      ui.heat.hidden = !active
+      ui.heat.value = 0
+      heldControl = 0
+      controlKiln = null
+    }
     ui.dip.onclick = () => {
-      const depth = Number(ui.depth.value)
+      manual(true)
+      const limit = Number(ui.depth.value)
       const glaze = ui.glaze.value
-      ui.dip.disabled = ui.fire.disabled = ui.rinse.disabled = ui.depth.disabled = ui.glaze.disabled = true
+      let depth = 0, deepest = 0
+      ui.kilnStage.textContent = 'Dip rim first'
+      ui.decrease.textContent = 'Lift · W'
+      ui.increase.textContent = 'Lower · S'
+      ui.guidance.textContent = 'Left stick ↓ to dip, ↑ to withdraw. Lift clear to keep the coat.'
       ui.bath.style.setProperty('--liquid',glazes[glaze] ?? '#c5d9da')
-      ui.bath.style.setProperty('--line',(1-depth)*100+'%')
+      ui.bath.style.setProperty('--line','100%')
       ui.bath.classList.add('dipping')
-      timer = setTimeout(()=>{
-        ui.bath.classList.remove('dipping')
-        recipe = {glaze,depth,coats:(recipe?.coats ?? 0)+1}
-        prepare()
-      },1100)
+      controlKiln = (dt,input)=>{
+        const motion = heldControl || -input.lift
+        depth = Math.max(0,Math.min(limit,depth+motion*dt*.68))
+        deepest = Math.max(deepest,depth)
+        ui.bath.style.setProperty('--line',(1-depth)*100+'%')
+        ui.heat.value = depth
+        ui.firing.textContent = 'Depth '+Math.round(depth*100)+'% · Deepest '+Math.round(deepest*100)+'%'
+        if (!depth && motion<0) {
+          if (deepest>.005) {
+            const depths = [...(recipe?.depths ?? []),deepest]
+            recipe = {glaze,depths,depth:Math.max(...depths),coats:depths.length}
+          }
+          ui.bath.classList.remove('dipping')
+          ui.kilnStage.textContent = 'Glaze studio'
+          manual(false)
+          prepare()
+        }
+        return depth*.48
+      }
     }
     ui.fire.onclick = () => {
       if (item.finish || !recipe) return
+      manual(true)
       recipe.program = ui.program.value
-      const {frames,peak,crack} = firingProfile(clay,recipe)
-      ui.recipes.hidden = ui.fire.hidden = true
-      ui.heat.hidden = false
-      ui.heat.value = 0
-      ui.kilnStage.textContent = 'Kiln · '+recipe.program
-      const start = performance.now()
-      timer = setInterval(()=>{
-        const i = Math.min(frames.length,1+Math.floor((performance.now()-start)/90))
-        const frame = frames[i-1]
-        ui.heat.value = i/frames.length
-        ui.firing.textContent = frame.label+' · '+frame.temp+' °C · Peak stress '+Math.round(frame.stress*100)+'% of limit'
-        if (i<frames.length) return
-        clearInterval(timer)
+      const firing = new Kiln(clay,recipe)
+      ui.decrease.textContent = 'Vent · A'
+      ui.increase.textContent = 'Heat · D'
+      controlKiln = (dt,input)=>{
+        const heat = heldControl>0 ? .55 : input.right
+        const vent = heldControl<0 ? .55 : input.left
+        firing.advance(dt,heat,vent)
+        const {phase,temp,peak,soak} = firing
+        ui.kilnStage.textContent = phase+' · '+Math.round(temp)+' °C'
+        ui.bath.style.background = 'hsl(23 90% '+(91-temp*.04)+'%)'
+        ui.sample.style.filter = 'sepia('+temp/1300+') saturate('+(1+temp/400)+')'
+        ui.heat.value = temp/1260
+        ui.guidance.textContent = phase==='Soaking' ? 'Release at 1180 °C. Keep 1145–1215 °C with R2 heat or L2 vent. '+soak+'/10' :
+          phase==='Cooling' ? 'Let it cool. L2 vents faster and risks cracking. R2 slows cooling.' :
+          'Squeeze R2 halfway toward '+(phase==='Drying' ? '95' : '1180')+' °C. L2 vents heat. Full pressure heats faster.'
+        ui.firing.textContent = recipe.program+' · Peak stress '+Math.round(peak.stress*100)+'% of limit'
+        if (phase!=='Done') return .45*Math.max(heat,vent)
+        const crack = peak.stress>=1 ? peak.band : null
         recipe = {...recipe,peak,crack}
+        controlKiln = null
+        ui.manual.hidden = true
+        ui.viewAngle.hidden = false
+        ui.heat.hidden = true
+        ui.sample.style.filter = ''
+        ui.bath.style.background = ''
         if (crack != null) ui.elevation.value = 12
         preview()
         result()
@@ -152,11 +202,14 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
         } catch {
           ui.kilnError.textContent = 'Could not save the fired piece. Check browser storage.'
         }
-      },70)
+        return 0
+      }
     }
     ui.kiln.onclose = () => {
-      clearInterval(timer)
+      controlKiln = null
       ui.bath.classList.remove('dipping')
+      ui.sample.style.filter = ''
+      ui.bath.style.background = ''
     }
     if (item.finish) {
       result()
@@ -250,6 +303,7 @@ export function finishing(ui, game, view, colors, getBody, openCopy, newLump) {
     ui.gallery.close()
   }
   return {
+    control(dt,input) { return controlKiln?.(dt,input) ?? 0 },
     get wire() { return wire },
     begin, cancel,
     advance(dt, input, keys, pad) {

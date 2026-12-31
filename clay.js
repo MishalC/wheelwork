@@ -1,4 +1,5 @@
 // One scene unit is 10 cm. Work in a radial section of the spinning vessel.
+export const initialOffset = .21
 const N = 64
 const FLOOR = .16
 const FOOT = .90
@@ -140,6 +141,7 @@ export class Clay {
     const clay = new Clay()
     const profile = forms[form]
     if (!profile?.radius) return clay
+    clay.eccentricity = 0
     clay.form = form
     clay.mass = Math.round(referenceMass(form) * 4) / 4
     clay.open = 1
@@ -155,6 +157,7 @@ export class Clay {
   }
 
   constructor(state) {
+    this.eccentricity = state?.eccentricity ?? initialOffset
     this.water = state?.water ?? .4
     this.form = state?.form ?? 'Lump'
     this.mass = state?.mass ?? 3.5
@@ -189,7 +192,7 @@ export class Clay {
         const depth = this.outerCut[i] + this.innerCut[i]
         if (!depth) continue
         const remaining = outer[0] - inner[0] - depth
-        if (remaining < .006) this.failure = 'Cut through'
+        if (remaining-this.wallVariation(Math.max(0,remaining)) < .006) this.failure = 'Cut through'
         const fraction = Math.min(1, (outer[0]-inner[0]-.002)/depth)
         outer[0] -= this.outerCut[i]*fraction
         inner[0] += this.innerCut[i]*fraction
@@ -202,17 +205,37 @@ export class Clay {
     return Math.cbrt(this.mass / referenceMass(this.form))
   }
 
+  // The foot grips the wheel while the rim carries the original displacement.
+  // The opening follows the wheel axis more closely than the outside, so
+  // the bore and outer wall have different centers. Translating circles
+  // preserves their area and the volume of each horizontal slice.
+  wallVariation(gauge) {
+    return this.open * this.eccentricity * Math.min(.66, 1.6*gauge)
+  }
+
+  ringOffset(band, inside = false) {
+    const axis = this.lean[band] + this.eccentricity*(1-.78*this.open*(1-band/N))
+    if (!inside) return axis
+    const gauge = this.section[start+band][0]-this.section[top+LIP_STEPS+N-band][0]
+    return axis-this.wallVariation(gauge)
+  }
+
+  sectionOffset(j) {
+    const i = bandIndex(j)
+    return mix(this.ringOffset(i),this.ringOffset(i,true),clamp((j-top)/LIP_STEPS,0,1))
+  }
+
   get contact() {
     if (this.open < 1) {
       const [r, y] = this.section[top + LIP_STEPS - Math.round(this.open * LIP_STEPS / 2)]
-      return { r, y, gauge: 0 }
+      return { r, y, gauge: 0, offset:this.eccentricity*(1-this.open) }
     }
     const index = this.hand * N
     const i = Math.min(N - 1, Math.floor(index))
     const sample = (k, dir, axis) => mix(this.section[k][axis], this.section[k+dir][axis], index-i)
     const outer = sample(start + i, 1, 0)
     const inner = sample(top + LIP_STEPS + N - i, -1, 0)
-    return { r: outer, offset: mix(this.lean[i], this.lean[i+1], index-i), y: sample(start + i, 1, 1), gauge: outer - inner }
+    return { r: outer, offset: mix(this.ringOffset(i), this.ringOffset(i+1), index-i), y: sample(start + i, 1, 1), gauge: outer - inner }
   }
 
   // Estimate vertical compression from the volume carried above each ring
@@ -233,7 +256,7 @@ export class Clay {
       const area = originalArea[i] * Math.exp(-this.strain[i])
       const thickness = Math.max(.002, area / (2 * radius) - this.innerCut[i] - this.outerCut[i])
       const head = scale * capacity * above[i] / (Math.PI * area)
-      const thin = (.13 / thickness) ** 1.5
+      const thin = (.13 / (thickness-this.wallVariation(thickness))) ** 1.5
       const centrifugal = spin * (radius * scale) ** 2
       load[i] = (.18 + .18 * head + .4 * thin + .5 * centrifugal) / strength
       if (load[i] > peak) {

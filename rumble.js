@@ -1,10 +1,10 @@
 // Short overlapping effects keep the motor running without leaving long
 // commands on the controller if a tab stops producing frames.
-export function mixRumble({ angle, pressure, gauge, tool, lifting, moisture, rpm = 45 }, wheel, clay) {
+export function mixRumble({ angle, pressure, gauge, tool, lifting, moisture, rpm = 45, wobble = 0 }, wheel, clay) {
   const motor = Math.sqrt(rpm / 45) * wheel * (.35 + .046 * Math.sin(angle) + .018 * Math.sin(angle * 8))
   const resistance = .42 + .58 * Math.min(1, gauge / .42)
   const texture = .9 + .1 * Math.sin(angle * 15)
-  const force = clay * pressure * resistance
+  const force = clay * pressure * resistance * (1 + .48*wobble*Math.cos(angle))
   const grip = tool === 'Brush' ? .23 : tool === 'Rib' ? .76 : lifting ? 1 : .83
   const friction = tool === 'Brush' ? .49 : tool === 'Rib' ? .95 : .78 - .29 * moisture
   return {

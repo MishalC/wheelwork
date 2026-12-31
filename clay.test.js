@@ -78,9 +78,10 @@ test('inside pressure widens and thins the contacted wall, outside pressure narr
   checkVolume(game.clay)
 })
 
-test('a continuous two-trigger throw separates opening from pulling for undo', () => {
+test('a continuous throw separates opening from pulling for undo', () => {
   const game = new Throwing()
-  hold(game, pull, 5)
+  hold(game, open, 2)
+  hold(game, pull, 2)
   assert.equal(game.strokes.length, 2)
   game.undo()
   const opened = game.clay.section
