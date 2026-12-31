@@ -28,6 +28,25 @@ export class Throwing {
     if (this.strokes.length > 60) this.strokes.shift()
   }
 
+  // Stationary paint is spatial, so a complete stroke can fit between frames.
+  paintSample(path, hit, pressure, erase) {
+    if (!hit || hit.inside!==this.inside) {
+      path.last=null
+      return
+    }
+    if (!path.started) {
+      this.remember(new Clay(this.clay))
+      path.started=true
+    }
+    const world=hit.angle+this.wheel.angle
+    const direction=this.inside ? Math.PI-world : world
+    this.azimuth=Math.atan2(Math.sin(direction),Math.cos(direction))
+    this.clay.hand=hit.band/64
+    stroke(this.clay,'Brush',this.inside,this.pigment,this.pattern,
+      erase ? pressure : 0,erase ? 0 : pressure,0,path.last ?? hit,hit)
+    path.last=hit
+  }
+
   wet() {
     this.moisture = 1
     // The first splash lubricates the hands. Repeated additions can
@@ -222,7 +241,7 @@ export class Throwing {
         this.azimuth=point.angle
         c.hand=point.hand
       } else if (!blocked) {
-        this.azimuth=Math.max(-1.5,Math.min(1.5,this.azimuth+dt*across*1.6))
+        if (across) this.azimuth=Math.max(-1.5,Math.min(1.5,this.azimuth+dt*across*1.6))
         c.hand=Math.max(0,Math.min(1,c.hand+dt*lift*.62/Math.sqrt(c.height)))
       }
       if (pressure) {

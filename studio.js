@@ -417,6 +417,11 @@ export function studio(clay) {
       ray.setFromCamera(new T.Vector2(2*x/innerWidth-1, 1-2*y/innerHeight), camera)
       const hit=ray.intersectObject(pot.mesh).find(h=>!edges.visible || h.point.z<=0)
       if (!hit) return
+      // Lathe UVs identify the actual material under the pointer, including
+      // the near and far faces of the opening and the angular seam.
+      const rows=pot.mesh.geometry.attributes.position.count/(sectors+1)
+      const row=hit.uv.y*(rows-1)-extraRings
+      hit.point.surface={angle:hit.uv.x*tau,band:bandIndex(row),inside:row>80}
       hit.point.y-=pot.mesh.position.y
       return hit.point.divideScalar(pot.mesh.scale.x)
     },

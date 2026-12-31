@@ -126,6 +126,9 @@ addEventListener('blur', () => {
 })
 
 const { canvas } = view
+function traceBrush(e,hit=view.hit(e.clientX,e.clientY)) {
+  game.paintSample(drag.path,hit?.surface,touch.enabled ? touch.power() : 1,touch.enabled && touch.alt())
+}
 canvas.onpointerdown = e => {
   if (e.button!==0 || touch.active) return
   if (touch.enabled && drag?.mode==='hands' && !drag.second && drag.id!==e.pointerId) {
@@ -148,6 +151,11 @@ canvas.onpointerdown = e => {
   if (!hit) return
   canvas.setPointerCapture(e.pointerId)
   const clay = game.clay
+  if (clay.open===1 && game.tool==='Brush' && !game.wheel.rpm && !game.wheel.target && !clay.failure) {
+    drag={id:e.pointerId,mode:'paint',path:{}}
+    traceBrush(e,hit)
+    return
+  }
   if (clay.open === 1) {
     // Choose the ring nearest the pointer in world height, accounting for stretch.
     let lo = 0, hi = 1
@@ -168,10 +176,16 @@ canvas.onpointermove = e => {
     return
   }
   if (drag.id!==e.pointerId) return
+  if (drag.mode==='paint') {
+    const samples=e.getCoalescedEvents?.()
+    for (const sample of samples?.length ? samples : [e]) traceBrush(sample)
+    return
+  }
   drag.dx = (e.clientX - drag.x) * drag.side
   drag.dy = drag.y - e.clientY
 }
 canvas.onlostpointercapture = canvas.onpointercancel = canvas.onpointerup = e => {
+  if (e.type==='pointerup' && drag?.id===e.pointerId && drag.mode==='paint') traceBrush(e)
   if (drag?.id===e.pointerId || drag?.second?.id===e.pointerId) drag=null
 }
 addEventListener('resize',()=>{ drag=null })
@@ -181,6 +195,7 @@ document.addEventListener('click',e=>{
 },true)
 
 function mouseInput() {
+  if (drag.mode==='paint') return {left:0,right:0,lift:0}
   if (drag.mode==='wire') {
     return {left:1,right:1,lift:Math.max(-1,drag.dy/90)}
   }
