@@ -101,6 +101,16 @@ To trim, choose Flip & trim before saving. Match trigger pressure to center the 
 
 Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Bhoomi save.
 
+## Join two unfired halves
+
+Open the shelf with Options while using Hands. Use D-pad up or down to highlight a split piece, press R1, then highlight the opposite half and press R1 again. You can also use the Join buttons. Select the same clay body and scale. If the edges differ too much, reshape the lower rim first. The temporary upper base comes off automatically.
+
+1. Hold R2 near 60% while the wheel rotates. Score the lower rim, release, then score the upper edge. The scratches help the slip grip.
+2. Release and use R2 to brush slip (liquid clay) onto the edges.
+3. Match L2 and R2 while pulling the left stick down to seat the halves.
+4. Release and hold R2 gently for a rib pass. Excess pressure and mismatched edges weaken the join and increase crack risk in the kiln.
+5. Inspect the joined piece. Press Cross to save a separate copy, Square to retry or Circle to cancel. The original halves remain available. Touch and mouse players can use the hold button at each step.
+
 ## Glazing and firing
 
 On the shelf choose a piece with the D-pad and press Square for Glaze & fire. Choose a glaze with left/right, set a depth limit with L1/R1 and a firing schedule with up/down. The tiles explain the finishes. Press R2 to compare the next coat against the actual piece. A preview never adds glaze or changes kiln risk.

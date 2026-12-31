@@ -7,7 +7,7 @@ export function pack(clay) {
   const {form,mass,marks=Array(65).fill(null),underside=Array(footSteps+1).fill(null),foot=Array(footSteps+1).fill(0),open,eccentricity=open===0 ? initialOffset : 0,hand,mean,strain,paint,water=.4,lean=Array(65).fill(0),
     innerPaint=paint.slice(),outerPattern=Array(65).fill('Band'),innerPattern=Array(65).fill('Band'),
     innerCut=Array(65).fill(0),outerCut=Array(65).fill(0),failure=''} = clay
-  return {...(clay.mountOffset ? {mountOffset:clay.mountOffset} : {}),...(clay.fixedSection ? {fixedSection:clay.fixedSection} : {}),form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
+  return {...(clay.seam ? {seam:clay.seam} : {}),...(clay.mountOffset ? {mountOffset:clay.mountOffset} : {}),...(clay.fixedSection ? {fixedSection:clay.fixedSection} : {}),form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
 }
 
 export function restore(data) {
@@ -38,6 +38,8 @@ export function restore(data) {
       !grid(state.underside,footSteps+1,x=>valid(x,0,floorHeight-.002))) throw Error('Invalid tool marks')
   Object.assign(clay, state)
   if (state.fixedSection) {
+    if (state.seam && (!Number.isInteger(state.seam.band) || !valid(state.seam.band,1,63) ||
+        !valid(state.seam.strength,0,1))) throw Error('Invalid seam')
     const section=state.fixedSection
     if (!Array.isArray(section) || section.length!==clay.section.length ||
         !section.every(p=>Array.isArray(p) && p.length===2 && valid(p[0],0,5) && valid(p[1],0,50)))

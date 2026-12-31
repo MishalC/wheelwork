@@ -1,3 +1,4 @@
+import { Join, edge, fit, drawJoin } from './join.js'
 import { splitBody, slab } from './split.js'
 import { Trim } from './trim.js'
 import { Clay } from './clay.js'
@@ -494,7 +495,108 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     } else prepare()
     ui.kiln.showModal()
   }
+  let first, joint, holdingJoin=false
+  const stages=['Score the lower rim','Score the upper edge','Brush on slip','Seat the upper half','Smooth with the rib','Inspect your join']
+  const tips=['Scratch grooves so the slip can grip. The temporary upper base is removed.',
+    'Roughen the underside of the upper wall.', 'Coat both edges with liquid clay.',
+    'Match the triggers as you lower the upper wall.', 'Compress the rotating seam with a light touch.',
+    'Save a new piece or retry. Both originals stay on the shelf.']
+  function clearPair() {
+    first?.button.setAttribute('aria-pressed','false')
+    first=null
+    ui.pairHint.textContent=''
+  }
+  ui.gallery.addEventListener('close',clearPair)
+  function selectHalf(clay,item,button) {
+    if (first?.button===button) return clearPair()
+    const side=edge(clay)
+    if (!first || edge(first.clay)===side) {
+      clearPair()
+      first={clay,item,button}
+      button.setAttribute('aria-pressed','true')
+      ui.pairHint.textContent=item.name+' selected. Choose '+(side==='Lower'?'an upper':'a lower')+' half with R1 or Join.'
+      return
+    }
+    const [lower,upper]=side==='Upper' ? [first,{clay,item}] : [{clay,item},first]
+    const error=item.body!==first.item.body ? 'Choose the same clay body.' : fit(lower.clay,upper.clay)
+    if (error) {
+      ui.pairHint.textContent=error
+      return
+    }
+    joint=new Join(lower.clay,upper.clay)
+    jointBody=item.body
+    ui.joinNames.textContent=lower.item.name+' + '+upper.item.name
+    clearPair()
+    ui.joinError.textContent=''
+    ui.joining.showModal()
+    joinControl(0,{left:0,right:0,lift:0})
+  }
+  let jointBody
+  ui.joinHold.onpointerdown=e=>{
+    ui.joinHold.setPointerCapture(e.pointerId)
+    holdingJoin=true
+  }
+  ui.joinHold.onlostpointercapture=ui.joinHold.onpointercancel=ui.joinHold.onpointerup=()=>{holdingJoin=false}
+  addEventListener('blur',()=>{holdingJoin=false})
+  ui.joining.onclose=()=>{holdingJoin=false; joint=null}
+  ui.joinReset.onclick=()=>{
+    joint=new Join(joint.lower,joint.upper)
+    joint.release=true
+    ui.joinError.textContent=''
+  }
+  ui.joinSave.onclick=()=>{
+    if (!joint || joint.stage!==5) return
+    try {
+      const clay=joint.result ?? joint.finish()
+      if (clay.failure) {
+        ui.joinError.textContent='The carved wall broke through. Repair the edges before joining.'
+        return
+      }
+      const preview=document.createElement('canvas')
+      preview.width=preview.height=256
+      view.previewGlaze(clay,colors[jointBody],null,28,preview)
+      localStorage.setItem(prefix+Date.now(),JSON.stringify({
+        name:'Joined pot · '+jointBody,body:jointBody,clay:pack(clay),image:thumbnail(preview)
+      }))
+    } catch {
+      ui.joinError.textContent='Unable to save. Check available browser storage.'
+      return
+    }
+    ui.joining.close()
+    showShelf()
+    ui.shelfStatus.textContent='Joined pot saved. Both original halves are still here.'
+  }
+  function joinControl(dt,input) {
+    const j=joint
+    const seat=j.stage===3
+    const force=holdingJoin ? j.step(dt,.6,.6,-1) : j.step(dt,input.left,input.right,input.lift)
+    const done=j.stage===5
+    const label=(el,text)=>{if (el.textContent!==text) el.textContent=text}
+    label(ui.joinStep,'Joining studio · '+Math.min(j.stage+1,5)+' / 5')
+    label(ui.joinTitle,stages[j.stage])
+    label(ui.joinHelp,done ? tips[5] : j.release ? 'Release the controls to begin the next step.' :
+      tips[j.stage]+' '+(seat ? 'L2 + R2 and left stick ↓' : 'Hold R2 around 60%. Heavy pressure weakens the seam.'))
+    label(ui.joinHold,['Hold to score','Hold to score','Hold to coat','Hold to seat','Hold to smooth',''][j.stage])
+    ui.joinSave.hidden=!done
+    ui.joinHold.hidden=done
+    ui.joinMeter.value=j.progress
+    label(ui.joinReading,done ? 'Bond strength · '+Math.round(j.strength*100)+'%'+(j.strength<.75 ? ' · Crack risk' : '') :
+      Math.floor(j.progress*100)+'% complete · '+Math.round(force*100)+'% pressure')
+    if (done && !j.result) {
+      j.result=j.finish()
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=512
+      view.previewGlaze(j.result,colors[jointBody],null,23,canvas)
+      const ctx=ui.joinView.getContext('2d')
+      ctx.fillStyle='#f5ead9'
+      ctx.fillRect(0,0,960,600)
+      ctx.drawImage(canvas,180,0,600,600)
+    } else if (!done) drawJoin(ui.joinView,j,colors[jointBody],force)
+    ui.joinReading.classList.toggle('over',done ? j.strength<.75 : !seat && force>.68)
+    return force*(seat ? .75 : .5+.2*Math.cos(j.turn*2))
+  }
   function showShelf() {
+    clearPair()
     ui.pieces.replaceChildren()
     ui.shelfStatus.textContent = ''
     if (!ui.gallery.open) ui.gallery.showModal()
@@ -530,6 +632,10 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
               ui.gallery.close()
             })
             rework.dataset.rework='yes'
+          }
+          if (!item.finish && edge(clay)) {
+            const join=button('Join · '+edge(clay),()=>selectHalf(clay,item,join))
+            join.dataset.join='yes'
           }
           button('Export GLB', async () => {
             try {
@@ -593,6 +699,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     ui.gallery.close()
   }
   return {
+    joinControl,
     control(dt,input) { return controlKiln?.(dt,input) ?? 0 },
     get wire() { return wire },
     begin, cancel,

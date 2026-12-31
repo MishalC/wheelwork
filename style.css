@@ -536,3 +536,15 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 #pairPreview img { min-width:0; flex:1; width:0; height:clamp(120px,25vh,200px); object-fit:contain; background:#f5ead9; border-radius:14px }
 #flipPot[hidden] { display:none }
 #finish #finishAction { display:inline; color:inherit; font-weight:inherit }
+
+#pairHint { position:sticky; top:0; background:#fff7ea; color:#7d391e; font-weight:600 }
+#pairHint:empty,#joining [hidden],#joinError:empty { display:none }
+#pieces [data-join][aria-pressed=true] { background:#315f59; color:white }
+#joinView { width:100%; height:min(34vh,284px); object-fit:contain; background:#f4e7d5; border-radius:18px; margin:12px 0; cursor:default }
+#joinMeter { width:100%; accent-color:#315f59 }
+#joinReading { display:block; margin-top:5px; font-variant-numeric:tabular-nums }
+#joinHelp { min-height:3em; line-height:1.4 }
+#joinHold { touch-action:none; user-select:none }
+#joinNames { font-size:13px; overflow-wrap:anywhere }
+#joinError { color:#923411 }
+#joinReading.over { color:#ae361b }

@@ -40,9 +40,10 @@ function thermalModel(clay, recipe) {
       const contraction = label==='Cooling' ? b.coats*.042 + Math.abs(low.coats-high.coats)*.035 : 0
       const notch = b.cut/Math.max(b.mm,1)
       const strain = .35*clay.lean[i] + .09*Math.max(0,clay.strain[i])
-      const stress = (thermal+steam+contraction+strain)*(1+.78*notch) + .29*notch + Math.max(0,6-b.mm)*.085
+      const seam=clay.seam?.band===i ? (1-clay.seam.strength)*1.12 : 0
+      const stress = seam + (thermal+steam+contraction+strain)*(1+.78*notch) + .29*notch + Math.max(0,6-b.mm)*.085
       if (stress <= peak.stress) continue
-      const cause = notch>.36 ? 'Deep carving' : steam>thermal ? 'Trapped moisture' :
+      const cause = seam>.25 ? 'Weak join' : notch>.36 ? 'Deep carving' : steam>thermal ? 'Trapped moisture' :
         uneven>6 ? 'Uneven wall thickness' : 'Thermal shock'
       peak = {stress,band:i,phase:label,cause,mm:b.mm,at:b.y*clay.scale*10}
     }
