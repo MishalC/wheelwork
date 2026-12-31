@@ -11,4 +11,4 @@ const license = await readFile('node_modules/three/LICENSE', 'utf8')
 html = html.replace(cssTag[0], () => '<style>' + style + '</style>')
   .replace(jsTag[0], () => '<!--\n' + license + '\n-->\n<script type="module">\n' +
     script.replace(/<\/script/gi, '<\\/script') + '\n</script>')
-await writeFile('dist/Wheelwork.html', html)
+await writeFile('dist/Bhoomi.html', html)

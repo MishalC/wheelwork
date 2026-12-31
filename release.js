@@ -26,7 +26,7 @@ try {
 
 // Stamp the page and version.json with the same value. Open tabs compare the
 // two to find a new release, so they always ship together.
-const html = await readFile('dist/Wheelwork.html', 'utf8')
+const html = await readFile('dist/Bhoomi.html', 'utf8')
 const version = createHash('sha256').update(html).digest('hex').slice(0,16)
 const page = html.replace('<head>', '<head>\n  <meta name="wheelwork-build" content="' + version + '">')
 if (page === html) stop('The built page has no <head>.')
@@ -49,7 +49,7 @@ if (dryRun) {
   process.exit()
 }
 const commit = git(['commit-tree', tree, '-p', 'origin/gh-pages',
-  '-m', 'Publish Wheelwork for GitHub Pages', '-m', 'Built from ' + source + '.'])
+  '-m', 'Publish Bhoomi for GitHub Pages', '-m', 'Built from ' + source + '.'])
 // Never forced. Git refuses the push if someone else published in the meantime.
 try { git(['push', '--quiet', 'origin', commit + ':refs/heads/gh-pages']) }
 catch { stop('GitHub refused the push. Check your access, then run this again.') }

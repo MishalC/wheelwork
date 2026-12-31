@@ -1,4 +1,4 @@
-# Wheelwork
+# Bhoomi
 
 A Three.js pottery wheel for laptops and iPad. Center a wobbling lump, open it and draw up the walls.
 
@@ -6,7 +6,7 @@ Play it at https://mishalc.github.io/wheelwork/ in desktop Chrome or Edge, or in
 
 ## Play by touch on iPad
 
-Open [Wheelwork with touch controls](https://mishalc.github.io/wheelwork/?touch=1). The regular link also detects touchscreens. **Controls → Touch layout** lets you change the layout. Rotate the iPad to use either orientation.
+Open [Bhoomi with touch controls](https://mishalc.github.io/wheelwork/?touch=1). The regular link also detects touchscreens. **Controls → Touch layout** lets you change the layout. Rotate the iPad to use either orientation.
 
 1. Choose a form and weight. Hold the wobbling lump until centered. Lift your finger and hold again to open it.
 2. Drag upward from the base to pull up the wall, inward to narrow it or outward to widen it. For separate hands, rest your thumbs on the inside and outside pads. Slide inward to add pressure and outward to ease off. Move each thumb vertically to change its height. Release pressure when a guide turns red. Finger input uses visual warnings.
@@ -18,7 +18,7 @@ Saved pieces stay in this browser on this device. They do not sync between a lap
 
 ## Run on Windows 11 or macOS
 
-If you have the standalone build, open `Wheelwork.html` directly in Chrome or Edge. No server, sign-in or installation is needed. Click the game and press a controller button. Use the development version below if the browser restricts controller permissions for local files.
+If you have the standalone build, open `Bhoomi.html` directly in Chrome or Edge. No server, sign-in or installation is needed. Click the game and press a controller button. Use the development version below if the browser restricts controller permissions for local files.
 
 ### Build from source
 
@@ -91,7 +91,7 @@ Once the center is open, select Cut & save. The wheel coasts to a stop. The wire
 
 To trim, choose Flip & trim before saving. Match trigger pressure to center the foot, then release both triggers. Move the left stick horizontally for radius and vertically for angle. R3 or X stops or restarts the wheel for local cuts. Cut a shallow recess from the center outward. Lift the loop to skip a ring and bevel the outside edge. Watch the floor thickness at the loop. Cutting through blocks finishing until you undo or discard the trim. The counter estimates wet weight from clay volume and density. Removed grams count the current trimming session, excluding the wire cut and water loss.
 
-Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Wheelwork save.
+Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Bhoomi save.
 
 ## Glazing and firing
 
@@ -123,7 +123,7 @@ If the picker is empty or output fails, close other games and controller softwar
 
 One scene unit represents 10 cm. During opening, a volume-corrected profile rolls the center down to a protected floor. During pulling, the wall is modeled as 64 bands of clay with fixed shares of the available material. As the two fingers rise, pinching reduces local cross-sectional area. Signed frustum volumes set band heights, including compensation for the rounded lip. Unequal pressure shifts the radius. Each band carries the material above it. A simplified yield threshold combines load, wall thickness, centrifugal force and clay wetness. Sustained overload shortens and spreads the weak bands and displaces the stack above them sideways. Circular sections keep their volume as they lean. This is a game approximation without tearing or free-form folds. Surface grain and small irregularities are visual.
 
-Run `npm run standalone` to create the self-contained `dist/Wheelwork.html` with the standard studio. Run `npm test` for model and input tests, or `npm run build` for a production build.
+Run `npm run standalone` to create the self-contained `dist/Bhoomi.html` with the standard studio. Run `npm test` for model and input tests, or `npm run build` for a production build.
 
 Optional Blender environment: export the surroundings as `public/studio.glb` (Blender Z up, wheel center at origin, wheel radius 1.78 units). Load `/?studio`. The clay is generated at runtime.
 
