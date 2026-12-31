@@ -18,35 +18,6 @@ function shaft(parent,surface,start,end,a,b=a) {
   return mesh
 }
 
-function hand() {
-  const group = new T.Group()
-  const skin = material('#bd7854',.62)
-  const nails = material('#de9b79',.48)
-  const cotton = material('#365956',.95)
-  // Dorsal side faces up. The fingertips are the local origin.
-  oval(group,skin,.81,.06,0,.46,.166,.36)
-  oval(group,skin,1.14,.055,0,.32,.144,.24)
-  shaft(group,cotton,1.15,1.48,.225,.254).scale.z = 1.17
-  shaft(group,material('#5a7a72'),1.14,1.23,.244,.244).scale.z = 1.16
-  const lengths = [.08,.01,.06,.17]
-  for (let f=0; f<4; f++) {
-    const end = lengths[f]
-    const z = (f-1.5)*.155
-    const width = f===3 ? .066 : .078
-    const path = [[end+width,0,z*1.05],[.28+end*.6,.078,z],[.53,.10,z],[.73,.083,z*.85]]
-    const curve = new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p)))
-    add(group,new T.TubeGeometry(curve,16,width,12),skin)
-    oval(group,skin,end+width,0,z*1.05,width,width,width)
-    oval(group,skin,.54,.10,z,width*1.5,width*1.12,width*1.08)
-    oval(group,nails,end+.108,width*.98,z*1.05,.068,.012,width*.67).rotation.z = .32
-  }
-  const thumb = new T.CatmullRomCurve3([[.94,.025,-.13],[.76,.01,-.32],[.56,-.02,-.413],[.368,-.068,-.395]].map(p=>new T.Vector3(...p)))
-  add(group,new T.TubeGeometry(thumb,20,.102,16),skin)
-  oval(group,skin,.368,-.068,-.395,.102,.102,.102)
-  oval(group,nails,.387,.022,-.409,.07,.015,.064).rotation.z = .22
-  return group
-}
-
 function woodenRib() {
   const group = new T.Group()
   const shape = new T.Shape()
@@ -85,48 +56,18 @@ function loop() {
 }
 
 export function modelingTools(scene) {
-  const outside = hand(), inside = hand()
   const implementsByName = {Rib:woodenRib(),Brush:brush(),Carve:loop()}
   const holder = new T.Group()
   holder.add(...Object.values(implementsByName))
-  scene.add(outside,inside,holder)
+  scene.add(holder)
   return function place(clay,rotation,cut,tool,input,pigment,side,elevation) {
+    holder.visible = !cut && !clay.failure && clay.open===1 && tool!=='Hands'
+    if (!holder.visible) return
     const {r,y,gauge,offset} = clay.contact
     const scale = clay.scale
-    const opening = clay.open<1
-    const centered = clay.open===0 && clay.eccentricity===0
-    const visible = !cut && !clay.failure
-    const hands = opening || tool==='Hands'
-    outside.visible = inside.visible = visible && hands
-    holder.visible = visible && !hands
-    if (!visible) return
     const cosine = Math.cos(rotation), sine = Math.sin(rotation)
     const inner = offset-clay.wallVariation(gauge)
     const size = Math.min(1,scale)*.77
-    if (hands) {
-      const brace = clay.open===0
-      const radius = brace ? .91 : opening ? .93 : r
-      const axis = opening ? clay.eccentricity*(1-.6*clay.open) : offset
-      const height = opening ? .49 : y
-      const gap = .18*(1-input.left)
-      outside.scale.set(-size,size,size)
-      const lateral = Math.cos(.72), forward = Math.sin(.72)
-      outside.position.set((axis*cosine-radius*lateral)*scale-gap,height*scale,(radius*forward-axis*sine)*scale)
-      outside.rotation.set(.28,.86,-.29,'YXZ')
-      if (brace && (!centered || input.left)) {
-        inside.scale.setScalar(size)
-        inside.rotation.set(.28,-.86,.29,'YXZ')
-        inside.position.set((axis*cosine+radius*lateral)*scale+.18*(1-input.right),height*scale,(radius*forward-axis*sine)*scale)
-      } else {
-        // Reach down through the opening with the index finger.
-        const reach = Math.min(size*.78,Math.max(.36,(r-gauge)*scale*1.55))
-        inside.scale.setScalar(reach)
-        inside.rotation.set(-.32,-.12,1.20)
-        const contact = opening ? 0 : inner*cosine-(r-gauge)*lateral+.085*reach/scale
-        inside.position.set(contact*scale,y*scale+.19*(1-input.right),(opening ? 0 : (r-gauge)*forward-inner*sine)*scale)
-      }
-      return
-    }
     for (const [name,object] of Object.entries(implementsByName)) object.visible = name===tool
     implementsByName.Brush.tip.color.set(pigment)
     const internal = side==='Inside'

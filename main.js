@@ -451,5 +451,8 @@ view.animate(time => {
     lifting: input.lift > 0 && input.left && input.right
   })
   const fps = meter(time)
-  if (fps != null) label(ui.fps, fps + ' FPS')
+  if (fps != null && !paused) {
+    label(ui.fps, fps + ' FPS')
+    view.adapt(fps)
+  }
 })

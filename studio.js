@@ -53,7 +53,7 @@ function clayMesh(section) {
     const enamel = new T.Color(glaze ?? '#ffffff')
     const coats = finish?.coats ?? 0
     material.roughness = finish ? .34 - coats*.07 : .43
-    const offsets = section.map((_,j)=>clay?.sectionOffset(j) ?? 0)
+    const offsets = section.map((_,j)=>clay?.open ? clay.sectionOffset(j) : 0)
     base.set(body)
     let inside = false
     const rimIndex = 6 + 64 + 10 // foot, wall bands and half of the rounded lip
@@ -263,9 +263,11 @@ export function studio(clay) {
   const canvas = renderer.domElement
   canvas.setAttribute('aria-label','Pottery wheel')
   document.body.append(canvas)
+  let quality = 1, sustained = 0
   function resize() {
     repaint = true
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7))
+    const budget = Math.sqrt(2300000/(innerWidth*innerHeight))
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.7,budget)*quality)
     renderer.setSize(innerWidth, innerHeight)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
@@ -283,7 +285,27 @@ export function studio(clay) {
   const wire = cuttingWire()
   scene.add(wire)
   const pot = clayMesh(clay.section)
+  // The cutaway follows the fixed section topology. Connect adjacent
+  // wall bands once and stream only their positions during sculpting.
   const edges = new T.Group()
+  const edgeMaterial = new T.MeshBasicMaterial({side:T.DoubleSide})
+  const triangles = []
+  for (let i=0; i<6; i++) triangles.push(155,i,i+1)
+  triangles.push(155,6,154)
+  for (let i=6; i<70; i++) {
+    const inner = 160-i
+    triangles.push(i,i+1,inner, inner,i+1,inner-1)
+  }
+  for (let i=71;i<90;i++) triangles.push(70,i,i+1)
+  for (const sign of [-1,1]) {
+    const geometry = new T.BufferGeometry()
+    geometry.setIndex(triangles)
+    geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3*clay.section.length),3))
+    const edge = new T.Mesh(geometry,edgeMaterial)
+    edge.frustumCulled = false
+    edge.scale.x = sign
+    edges.add(edge)
+  }
   scene.add(edges)
   const guide = new T.Mesh(new T.TorusGeometry(1, .006, 8, 128),
     new T.MeshBasicMaterial({ color: '#ffda8f' }))
@@ -299,7 +321,7 @@ export function studio(clay) {
     new GLTFLoader().load('/studio.glb', gltf => scene.add(gltf.scene))
   }
   const ray = new T.Raycaster()
-  let section, body, bands, eccentricity
+  let section, body, bands
   let elevation = 35
   let height = clay.height
   return {
@@ -327,6 +349,19 @@ export function studio(clay) {
         sample.dispose()
       }
     },
+    adapt(fps) {
+      // Require several consecutive samples before resizing the drawing
+      // buffer. CSS, controls and the exported geometry stay full resolution.
+      if (fps < 43) sustained = Math.min(sustained,0)-1
+      else if (fps >= 57) sustained = Math.max(sustained,0)+1
+      else sustained = 0
+      const next = sustained<=-3 ? Math.max(.7,quality-.15) :
+        sustained>=10 ? Math.min(1,quality+.15) : quality
+      if (quality === next) return
+      quality = next
+      sustained = 0
+      resize()
+    },
     animate: fn => renderer.setAnimationLoop(fn),
     color: value => { body = value; section = null },
     hit(x, y) {
@@ -337,41 +372,23 @@ export function studio(clay) {
       if (paused && !repaint) return rotation
       repaint = !paused
       const decor = [clay.paint,clay.innerPaint,clay.outerPattern,clay.innerPattern]
-      if (clay.section !== section || eccentricity !== clay.eccentricity || decor.some((row,j)=>row.some((v,i)=>v!==bands[j][i]))) {
+      if (clay.section !== section || decor.some((row,j)=>row.some((v,i)=>v!==bands[j][i]))) {
         bands = decor.map(row=>row.slice())
-        eccentricity = clay.eccentricity
         section = clay.section
         pot.update(section, clay, body)
       }
       const slice = surface === 'Inside' && angleDegrees < 65 && !cut && !clay.failure && clay.open === 1
       edges.visible = slice
-      if (slice && edges.userData.section !== section) {
-        for (const edge of edges.children) {
-          edge.geometry.dispose()
-          edge.material.dispose()
-        }
-        edges.clear()
-        const outline = section.map(([r,y])=>new T.Vector2(r,y))
-        for (const sign of [-1,1]) {
-          const end = new T.Mesh(new T.ShapeGeometry(new T.Shape(outline)),new T.MeshBasicMaterial({color:body,side:T.DoubleSide}))
-          const coords = end.geometry.attributes.position
-          end.userData.rows = Array.from({length:coords.count},(_,i)=>section.findIndex(([r,y])=>
-            Math.fround(r)===coords.getX(i) && Math.fround(y)===coords.getY(i)))
-          end.scale.x = sign
-          edges.add(end)
-        }
-        edges.userData.section = section
-      }
       // Intersect each displaced ring with the front clipping plane.
       if (slice) {
+        edgeMaterial.color.set(body)
         for (const edge of edges.children) {
           const vertices = edge.geometry.attributes.position
-          for (let k=0; k<vertices.count; k++) {
-            const j = edge.userData.rows[k]
+          for (let j=0; j<vertices.count; j++) {
             const offset = clay.sectionOffset(j)
             const radius = section[j][0]
             const half = Math.sqrt(Math.max(0,radius**2-(offset*Math.sin(rotation))**2))
-            vertices.setX(k,half + edge.scale.x*offset*Math.cos(rotation))
+            vertices.setXYZ(j,half + edge.scale.x*offset*Math.cos(rotation),section[j][1],0)
           }
           vertices.needsUpdate = true
         }
@@ -380,6 +397,9 @@ export function studio(clay) {
       pot.mesh.material.clippingPlanes = guide.material.clippingPlanes = slice ? cutaway : null
       const scale = clay.scale
       pot.mesh.scale.setScalar(scale)
+      const orbit = clay.open===0 ? scale*clay.eccentricity : 0
+      pot.mesh.position.x = orbit*Math.cos(rotation)
+      pot.mesh.position.z = -orbit*Math.sin(rotation)
       wheel.userData.contactShadow.scale.setScalar(scale)
       wheel.userData.contactShadow.position.x = scale*clay.ringOffset(0)
       height = T.MathUtils.damp(height, clay.height * scale, 9, dt)
@@ -407,8 +427,11 @@ export function studio(clay) {
       axis.visible = clay.open === 0
       axis.position.y = (clay.height+.02)*scale
       guide.material.color.set(clay.open===0 && !clay.eccentricity ? '#8dffb3' : warning ? '#ff6847' : pressure ? '#fff5d6' : '#ffcf78')
-      tips[0].position.set(dx-ring,guide.position.y,dz)
-      tips[1].position.set(dx+ring,guide.position.y,dz)
+      const hover = clay.open===0 ? .12*scale : .035*scale
+      tips[0].position.set(dx-ring-hover*(1-input.left),guide.position.y,dz)
+      tips[1].position.set(dx+ring+hover*(1-input.right),guide.position.y,dz)
+      tips[0].scale.setScalar(1+.65*input.left)
+      tips[1].scale.setScalar(1+.65*input.right)
       wheel.rotation.y = rotation
       pot.mesh.rotation.y = wheel.rotation.y
       wire.visible = !!cut && cut.progress < 1
