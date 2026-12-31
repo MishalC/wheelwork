@@ -1,5 +1,5 @@
 import { sector, sectors, tau } from './surface.js'
-import { footRadius, floorHeight, footSteps } from './clay.js'
+import { floorHeight, footSteps } from './clay.js'
 
 // Distances are decimeters in the unscaled clay model. The chuck offset
 // belongs to the new mounting, independent of any wobble from throwing.
@@ -18,12 +18,14 @@ export class Trim {
 
   constructor(clay) {
     this.clay = clay
+    this.limit=clay.section[1][0]
+    this.radius=Math.min(this.radius,this.limit*.5)
     this.startGrams = clay.grams
   }
 
   get ready() { return this.flip === 1 && !this.returning && !this.offset }
   get depth() {
-    const index = this.radius/footRadius*footSteps
+    const index = this.radius/this.limit*footSteps
     const i = Math.min(footSteps-1,Math.floor(index))
     const a=sector(Math.PI/2+this.angle+this.rotation)
     const depth=k=>this.clay.underside[k]?.[a] ?? this.clay.foot[k]
@@ -64,7 +66,7 @@ export class Trim {
     }
     if (!left && !right) this.released = true
     if (!this.released || this.through) return
-    this.radius = Math.max(0,Math.min(footRadius,this.radius+move*dt*.38))
+    this.radius = Math.max(0,Math.min(this.limit,this.radius+move*dt*.38))
     this.angle+=turn*dt*2
     if (!right) {
       this.cutting = false
@@ -82,7 +84,7 @@ export class Trim {
     const sweep=(rpm*tau/60+turn*2)*dt
     const steps=Math.max(1,Math.ceil(Math.abs(sweep)*sectors/tau))
     for (let i=0;i<=footSteps;i++) {
-      const radius=i*footRadius/footSteps
+      const radius=i*this.limit/footSteps
       const distance = (radius-this.radius)/width
       if (Math.abs(distance)>=1) continue
       const row=rows[i]?.slice() ?? Array(sectors).fill(cut[i])

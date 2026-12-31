@@ -21,7 +21,7 @@ ui.twoHands.onchange = () => {
   try { localStorage.setItem('wheelwork.twoHands',ui.twoHands.checked ? 'yes' : 'no') } catch {}
   game.stop()
 }
-const dual = () => ui.twoHands.checked && game.tool==='Hands' && game.clay.open===1
+const dual = () => !game.clay.mountOffset && ui.twoHands.checked && game.tool==='Hands' && game.clay.open===1
 let drag = null
 let angle = 35
 const tools = ['Hands', 'Rib', 'Brush', 'Carve']
@@ -64,6 +64,7 @@ function switchSide() {
 }
 ui.side.onclick = switchSide
 function chooseTool(tool) {
+  if (game.clay.mountOffset && tool!=='Hands') return
   if (tool === 'Hands' && game.inside) switchSide()
   touch.clear()
   drag=null
@@ -152,6 +153,10 @@ canvas.onpointerdown = e => {
   if (!hit) return
   canvas.setPointerCapture(e.pointerId)
   const clay = game.clay
+  if (clay.mountOffset) {
+    drag={id:e.pointerId,mode:'center',x:e.clientX,y:e.clientY,side:1}
+    return
+  }
   if (clay.open===1 && game.tool==='Brush' && !game.wheel.rpm && !game.wheel.target && !clay.failure) {
     drag={id:e.pointerId,mode:'paint',path:{}}
     traceBrush(e,hit)
@@ -203,9 +208,9 @@ function mouseInput() {
   if (drag.mode==='center') return {left:1,right:1,lift:0}
   if (drag.mode==='loop') {
     const hit=view.hit(drag.x+drag.dx,drag.y-drag.dy)
-    if (hit && Math.hypot(hit.x,hit.z)<.88) {
+    if (hit && Math.hypot(hit.x,hit.z)<finish.wire.trim.limit+.1) {
       return {left:ui.loopWidth.valueAsNumber/100,right:ui.loopForce.valueAsNumber/100,lift:0,
-        loop:{radius:Math.min(.78,Math.hypot(hit.x,hit.z)),angle:Math.atan2(hit.z,hit.x)}}
+        loop:{radius:Math.min(finish.wire.trim.limit,Math.hypot(hit.x,hit.z)),angle:Math.atan2(hit.z,hit.x)}}
     }
     return {left:0,right:0,lift:0}
   }
@@ -246,13 +251,18 @@ function mouseInput() {
 
 const colors = { Terracotta: '#b96140', Porcelain: '#eddfc9', Celadon: '#749888', Basalt: '#494341' }
 let body = 'Terracotta'
-const finish = finishing(ui, game, view, touch, colors, () => body, (clay, material) => {
+const finish = finishing(ui, game, view, touch, colors, () => body, (clay, material, name) => {
   game.remember(game.clay)
-  game.clay = clay
-  game.clearFailure()
-  game.grace = 4
-  game.wheel.set(0)
-  game.wheel.rpm = 0
+  if (clay.fixedSection) {
+    game.mountSplit(clay)
+    game.clay.pieceName=name
+  } else {
+    game.clay = clay
+    game.clearFailure()
+    game.grace = 4
+    game.wheel.set(0)
+    game.wheel.rpm = 0
+  }
   body = material
   chooseTool('Hands')
 }, () => {
@@ -423,6 +433,17 @@ function showState(pad, input, contacts) {
       clay.failure === 'Cut through' ? 'The tool pierced the wall.' : 'Pressure stayed in one spot too long.'
     hint = reason + (pad ? ' Square to undo or Triangle to reset.' : ' Z to undo or R to reset.')
   }
+  if (clay.mountOffset) {
+    label(ui.stage,'Rework · '+(clay.pieceName || 'Split piece'))
+    label(ui.title,'Center again')
+    hint=stopped ? 'Start the wheel to center this piece.' : pad ? 'Match L2 and R2 until steady, then release.' : 'Hold the piece or press A + D evenly. Release when steady.'
+  } else if (clay.fixedSection && !clay.failure && game.tool==='Hands') {
+    label(ui.stage,'Rework · '+(clay.pieceName || 'Split piece'))
+    label(ui.title,'Shape the wall')
+    if (game.waitForRelease) hint='Centered. Release both hands before shaping.'
+    else if (!stopped && !danger && game.stress<.5 && !contacts?.left.thin && !contacts?.right.thin)
+      hint=pad ? 'Shape the wall, then press ○ to save or flip for trimming.' : 'Drag to shape. Choose Trim & save to finish.'
+  }
   if (!touch.enabled) label(ui.hint, hint)
   label(ui.saturation, Math.round(clay.water * 100) + '%')
   const uneven = clay.eccentricity > 0 && game.condition === 'Stable'
@@ -460,8 +481,16 @@ function showState(pad, input, contacts) {
     label(ui.outerAction,'Narrow')
   }
   ui.undo.disabled = !game.strokes.length
-  ui.finish.disabled = opening || !!clay.failure
-  ui.power.disabled = ui.speed.disabled = ui.mass.disabled = ui.wet.disabled = !!clay.failure
+  if (clay.mountOffset) {
+    label(ui.detail,'Mount offset')
+    label(ui.value,(clay.mountOffset*clay.scale*100).toFixed(1))
+  }
+  for (const btn of ui.tools.children) btn.disabled=!!clay.mountOffset
+  label(ui.finishAction,clay.fixedSection ? 'Trim & save' : 'Cut & save')
+  ui.finish.disabled = opening || !!clay.failure || !!clay.mountOffset
+  ui.power.disabled = ui.speed.disabled = ui.wet.disabled = !!clay.failure
+  ui.mass.disabled=!!clay.failure || !!clay.fixedSection
+  ui.mass.parentElement.hidden=!!clay.fixedSection
   for (const side of ['left','right']) {
     const meter = ui[side+'Gauge']
     meter.hidden = !contacts
@@ -503,10 +532,11 @@ function shortcuts(pad, dt, paused) {
   } else if (document.hasFocus() && ui.gallery.open) {
     if (tapped(1)) ui.gallery.close()
     else if (tapped(0)) ui.newLump.click()
-    else if (tapped(12) || tapped(13) || tapped(2)) {
+    else if (tapped(12) || tapped(13) || tapped(2) || tapped(3)) {
       const pieces = [...ui.pieces.querySelectorAll('.actions button:first-child')]
       const selected = pieces.find(btn=>btn === document.activeElement) ?? pieces[0]
-      if (tapped(2)) selected?.click()
+      if (tapped(3)) selected?.parentElement.querySelector('[data-rework]')?.click()
+      else if (tapped(2)) selected?.click()
       else if (selected) cycle(pieces,selected,tapped(12) ? -1 : 1).focus()
     }
   } else if (!paused && finish.wire?.trim) {
@@ -525,12 +555,13 @@ function shortcuts(pad, dt, paused) {
     else finish.begin()
   } else if (!paused && !finish.wire) {
     if (tapped(8)) nextPattern()
-    if (tapped(9)) switchSide()
+    if ((tapped(9) && game.tool==='Hands') || tapped(17)) ui.shelf.click()
+    else if (tapped(9)) switchSide()
     if (tapped(0) && !game.clay.failure) game.wheel.toggle()
     const paired=dual()
     if (tapped(paired ? 10 : 4)) wet()
     if (tapped(paired ? 11 : 5)) chooseTool(cycle(tools, game.tool))
-    if (!paired && !game.clay.failure && (tapped(10) || tapped(11))) {
+    if (!paired && !game.clay.fixedSection && !game.clay.failure && (tapped(10) || tapped(11))) {
       const mass = game.clay.mass + (tapped(10) ? -.25 : .25)
       if (mass >= .5 && mass <= maxMass(game.clay.form)) {
         ui.mass.value = mass
@@ -614,7 +645,7 @@ view.animate(time => {
   finish.afterRender()
   vibrate(pad, time, {
     contacts,
-    wobble:game.clay.eccentricity/initialOffset, angle: rotation, rpm: ui.kiln.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
+    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.kiln.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
     tool: finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right
   })

@@ -85,6 +85,7 @@ export function tablet(ui,game) {
 
   function hint() {
     const c=game.clay
+    if (c.mountOffset) return 'Hold the pot or both pads evenly until centered. Lift to begin shaping.'
     if (c.failure) return 'Tap Undo to recover the last stroke, or Reset for fresh clay.'
     if (game.buckle || game.stress>.5) return 'Ease off and tap Undo if the wall starts to fold.'
     if (game.risk>1) return 'Slow the wheel. Use the rib to remove excess water.'

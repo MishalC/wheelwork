@@ -535,3 +535,4 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 #pairPreview { display:flex; gap:6px }
 #pairPreview img { min-width:0; flex:1; width:0; height:clamp(120px,25vh,200px); object-fit:contain; background:#f5ead9; border-radius:14px }
 #flipPot[hidden] { display:none }
+#finish #finishAction { display:inline; color:inherit; font-weight:inherit }

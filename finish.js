@@ -85,7 +85,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     game.wheel.set(previousSpeed)
   }
   function begin() {
-    if (wire || game.clay.failure || game.clay.open !== 1) return
+    if (wire || game.clay.mountOffset || game.clay.failure || game.clay.open !== 1) return
     previousSpeed = game.wheel.target
     game.wheel.set(0)
     wire = new Wire()
@@ -95,6 +95,12 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     ui.lockHeight.hidden = false
     ui.pullWire.hidden = ui.cutProgress.hidden = true
     setMode(true)
+    // A remounted half is already detached. Go straight to save or flip.
+    if (game.clay.fixedSection) {
+      wire.locked=true
+      wire.progress=wire.lift=1
+      ui.cutPanel.hidden=true
+    }
   }
   function updateMode() {
     ui.cutTitle.textContent=wire.split ? 'Split the body' : 'Cut the foot'
@@ -133,6 +139,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     wire.trimmed = true
     game.clay = new Clay(game.clay)
     wire.trim = new Trim(game.clay)
+    ui.loopPosition.max=Math.floor(wire.trim.limit*1000)
     wire.trim.original = wire.trim.snapshot()
     ui.saveDialog.close()
     ui.cutPanel.hidden = true
@@ -160,7 +167,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     const move = Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || analog(pad?.axes[0] ?? 0,.15)
     const tablet=touch.enabled
     if (input.loop && t.ready && !t.through) {
-      t.radius=input.loop.radius
+      t.radius=Math.min(t.limit,input.loop.radius)
       t.angle=input.loop.angle
     }
     const wide=tablet ? ui.loopWidth.valueAsNumber/100 : 0
@@ -223,6 +230,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
       })
     } else ui.preview.src = thumbnail(view.canvas)
     if (!wire.trimmed) ui.pieceName.value = (game.clay.form === 'Lump' ? 'Pot' : game.clay.form) + ' · ' + getBody()
+    if (game.clay.fixedSection && !wire.trimmed) ui.pieceName.value=(game.clay.pieceName || 'Split piece').slice(0,39)+' · Reworked'
     ui.dimensions.textContent = wire.split ?
       'Lower · '+dimensions(wire.pair[0])+' / Upper · '+dimensions(wire.pair[1])+' including a new clay base. Glaze or export each separately.' : dimensions(game.clay)
     ui.saveError.textContent = ''
@@ -513,12 +521,16 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
             btn.textContent = text
             btn.onclick = action
             actions.append(btn)
+            return btn
           }
           button(item.finish ? 'Inspect' : 'Glaze & fire', () => kiln(item, clay))
-          if (!item.finish && !clay.fixedSection) button('Open copy', () => {
-            openCopy(restore(item.clay), item.body)
-            ui.gallery.close()
-          })
+          if (!item.finish) {
+            const rework=button(clay.fixedSection ? 'Rework on wheel' : 'Open copy', () => {
+              openCopy(restore(item.clay), item.body, item.name)
+              ui.gallery.close()
+            })
+            rework.dataset.rework='yes'
+          }
           button('Export GLB', async () => {
             try {
               const data = await exportPot(clay, colors[item.body], item.name, item.finish)

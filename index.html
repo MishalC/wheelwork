@@ -89,7 +89,7 @@
     <div class="history">
       <button id="undo" disabled>Undo <span id="undoKey">Z</span></button>
       <button id="reset">Reset <span id="resetKey">R</span></button>
-      <button class="primary" id="finish" disabled>Cut &amp; save <span id="finishKey">F</span></button>
+      <button class="primary" id="finish" disabled><span id="finishAction">Cut &amp; save</span> <span id="finishKey">F</span></button>
     </div>
   </footer>
   <aside id="cutPanel" hidden>
@@ -183,6 +183,7 @@
         <tr><td>Wheel speed</td><td>Right stick ↔</td><td>← / →</td></tr>
         <tr><td>Stop / resume wheel</td><td>Cross (×)</td><td>X</td></tr>
         <tr><td>Camera angle</td><td>Right stick ↕</td><td>↑ / ↓</td></tr>
+        <tr><td>Shelf / rework</td><td>Hands · Options · ↕ then △</td><td>Shelf → Rework on wheel</td></tr>
         <tr><td>Trim after cutting</td><td>△ then L2 + R2</td><td>Flip &amp; trim then A + D</td></tr>
         <tr><td>Move loop / cut</td><td>Left stick ↔ / R2</td><td>← → / D</td></tr>
         <tr><td>Undo / finish trim</td><td>□ / ×</td><td>Z / F</td></tr>
@@ -217,7 +218,7 @@
     <small>Bhoomi</small>
     <h2>My shelf</h2>
     <p>Saved in this browser on this device. Export a GLB for a separate 3D copy.</p>
-    <p id="shelfPad" hidden>↕ Choose piece · □ Glaze or inspect · ○ Back</p>
+    <p id="shelfPad" hidden>↕ Choose · △ Rework unfired piece · □ Glaze or inspect · ○ Back</p>
     <div id="pieces"></div>
     <p role="status" id="shelfStatus"></p>
     <button class="primary" id="newLump">Start a new lump <span id="lumpKey"></span></button>

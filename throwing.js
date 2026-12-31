@@ -47,6 +47,18 @@ export class Throwing {
     path.last=hit
   }
 
+  mountSplit(piece) {
+    this.stop()
+    this.clearFailure()
+    this.clay=new Clay(piece)
+    this.clay.mountOffset=.155
+    this.clay.hand=.16
+    this.clay.mean=this.clay.mean.map((_,i)=>(piece.section[6+i][0]+piece.section[154-i][0])/2)
+    this.wheel.set(45)
+    this.wheel.rpm=0
+    this.grace=4
+  }
+
   wet() {
     this.moisture = 1
     // The first splash lubricates the hands. Repeated additions can
@@ -171,6 +183,18 @@ export class Throwing {
 
   step(dt, { left, right, lift, across=0, point, pair }) {
     if (dt <= 0) return false
+    if (this.clay.mountOffset) {
+      this.wheel.advance(dt,this.clay.mass)
+      const floor=.155*Math.max(0,Math.abs(left-right)-.08)
+      const travel=dt*.105*Math.min(left,right)*Math.min(1.5,this.wheel.rpm/45)/Math.sqrt(this.clay.scale)
+      const offset=this.clay.mountOffset
+      this.clay.mountOffset=Math.min(offset,Math.max(floor,offset-travel))
+      if (this.clay.mountOffset<.001) {
+        delete this.clay.mountOffset
+        this.waitForRelease=true
+      }
+      return false
+    }
     if (pair && this.tool==='Hands' && this.clay.open===1) {
       this.hands ??= {inside:this.clay.hand,outside:this.clay.hand}
       // The original radial solver takes outside pressure first.

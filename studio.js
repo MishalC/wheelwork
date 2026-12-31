@@ -465,7 +465,7 @@ export function studio(clay) {
       pot.mesh.material.clippingPlanes = guide.material.clippingPlanes = slice ? cutaway : null
       const scale = clay.scale
       pot.mesh.scale.setScalar(scale)
-      const orbit = clay.open===0 ? scale*clay.eccentricity : 0
+      const orbit = clay.open===0 ? scale*clay.eccentricity : scale*(clay.mountOffset || 0)
       pot.mesh.position.x = orbit*Math.cos(rotation)
       pot.mesh.position.z = -orbit*Math.sin(rotation)
       wheel.userData.contactShadow.scale.setScalar(scale)
@@ -495,7 +495,7 @@ export function studio(clay) {
       const inner = (r - gauge) * scale * .985
       insideGuide.position.set(scale*innerOffset*Math.cos(rotation), (y + .009) * scale, -scale*innerOffset*Math.sin(rotation))
       insideGuide.scale.set(inner, inner, 1)
-      axis.visible = clay.open === 0
+      axis.visible = clay.open === 0 || !!clay.mountOffset
       axis.position.y = (clay.height+.02)*scale
       guide.material.color.set(clay.open===0 && !clay.eccentricity ? '#8dffb3' : warning ? '#ff6847' : pressure ? '#fff5d6' : '#ffcf78')
       const hover = clay.open===0 ? .12*scale : .035*scale
@@ -573,7 +573,7 @@ export function studio(clay) {
           const x = trim.offset*scale*Math.cos(rotation)
           const z = -trim.offset*scale*Math.sin(rotation)
           const y = h-trim.depth*scale
-          const radius = (trim.offset ? .78 : Math.max(.012,trim.radius))*scale
+          const radius = (trim.offset ? trim.limit : Math.max(.012,trim.radius))*scale
           axis.visible = !trim.ready
           axis.position.y = h+.015
           guide.visible = !trim.ready

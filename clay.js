@@ -204,12 +204,21 @@ export class Clay {
     // Section data is immutable between rebuilds. Undo copies only the
     // material variables, without recalculating or cloning the surface.
     if (state) {
+      if (state.fixedSection) { this.fixedSection=state.fixedSection; this.splitStrain=this.strain.slice() }
+      if (state.pieceName) this.pieceName=state.pieceName
+      if (state.mountOffset) this.mountOffset=state.mountOffset
       this.section = state.section
       this.height = state.height
     } else this.rebuild()
   }
 
   rebuild() {
+    if (this.fixedSection) {
+      this.section=this.fixedSection
+      this.height=Math.max(...this.section.map(p=>p[1]))
+      this.checkCuts()
+      return
+    }
     this.section = this.open < 1 ? opening(this.open) : wall(this.mean, this.strain, forms[this.form].scale)
     // Cuts remove material from the rebuilt wall. Keep the floor and lip
     // intact and keep a sliver of mesh at a breakthrough for rendering.
@@ -315,13 +324,15 @@ export class Clay {
     const soft = smooth(clamp((this.water - .58) / .42, 0, 1))
     const strength = 1 - .77 * soft
     const spin = (rpm / 150) ** 2
-    const capacity = wallVolume * forms[this.form].scale
+    const capacity = this.fixedSection ? volume(this.section.slice(start)) : wallVolume * forms[this.form].scale
     let peak = 0, index = 0
     const load = [0]
     for (let i = 1; i <= N; i++) {
       const radius = this.mean[i]
-      const area = originalArea[i] * Math.exp(-this.strain[i])
-      const thickness = Math.max(.002, area / (2 * radius) - this.innerCut[i] - this.outerCut[i])
+      const area = this.fixedSection ? this.section[start+i][0]**2-this.section[154-i][0]**2 :
+        originalArea[i] * Math.exp(-this.strain[i])
+      const thickness = Math.max(.002, this.fixedSection ? this.section[start+i][0]-this.section[154-i][0] :
+        area / (2 * radius) - this.innerCut[i] - this.outerCut[i])
       const head = scale * capacity * above[i] / (Math.PI * area)
       const thin = (.13 / (thickness-this.wallVariation(thickness))) ** 1.5
       const centrifugal = spin * (radius * scale) ** 2
@@ -435,7 +446,43 @@ export class Clay {
     return true
   }
 
+  // Keep the cut wall's own ring volumes, surviving lip and attached base.
+  // A full blank's material distribution would regrow the discarded half.
+  reshapeSplit(next,dt) {
+    const old=this.section
+    const section=old.map(p=>p.slice())
+    const before=this.splitStrain ?? this.strain
+    const bandArea=(points,i)=>area(points[start+i-1][0],points[start+i][0])-
+      area(points[155-i][0],points[154-i][0])
+    for (let i=1;i<=N;i++) {
+      const [outer,y]=old[start+i], inner=old[154-i][0]
+      const a=(outer**2-inner**2)*Math.exp(before[i]-this.strain[i])
+      const avg=(next[i-1]+(next[i+1] ?? next[i]))/2
+      const mean=clamp(mix(next[i],avg,Math.min(.48,dt*10)),
+        Math.max(.2,(.08+Math.sqrt(.08**2+a))/2),1.46)
+      this.mean[i]=mean
+      section[start+i][0]=mean+a/(4*mean)
+      section[154-i][0]=mean-a/(4*mean)
+      const dy=(y-old[start+i-1][1])*bandArea(old,i)/bandArea(section,i)
+      section[start+i][1]=section[154-i][1]=section[start+i-1][1]+dy
+    }
+    // Map the original lip onto its new width and preserve its volume.
+    const end=top+LIP_STEPS
+    for (let j=top+1;j<end;j++) {
+      const f=(old[j][0]-old[end][0])/(old[top][0]-old[end][0])
+      section[j]=[mix(section[end][0],section[top][0],f),old[j][1]-old[top][1]]
+    }
+    const cap=section.slice(top,end+1)
+    const v=volume([[cap[0][0],0],...cap.slice(1,-1),[cap.at(-1)[0],0]])
+    const ratio=v>1e-10 ? volume(old.slice(top,end+1))/v : 1
+    for (let j=top+1;j<end;j++) section[j][1]=section[top][1]+section[j][1]*ratio
+    this.fixedSection=section
+    this.splitStrain=this.strain.slice()
+    this.rebuild()
+  }
+
   applyRadius(next, dt) {
+    if (this.fixedSection) return this.reshapeSplit(next,dt)
     for (let i = 1; i <= N; i++) {
       // Nearby clay shares a little of the load. Limit the inside bore,
       // outside diameter and radial thickness without discarding material.
