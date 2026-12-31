@@ -126,6 +126,7 @@ const density = 1.8
 export const referenceMass = form => density * (volume(base) + wallVolume * forms[form].scale)
 export const maxMass = form => Math.min(5, Math.floor(referenceMass(form) * (1.68 / 1.46) ** 3 * 4) / 4)
 export const shapes = Object.keys(forms)
+export const patterns = ['Band', 'Wave', 'Diamonds', 'Checks']
 export const pigments = {
   Cobalt: '#254d95', Chalk: '#fff5d6', Jade: '#20796c', Ochre: '#e7a23e', Plum: '#833952', Ink: '#292732'
 }
@@ -159,6 +160,12 @@ export class Clay {
     this.mass = state?.mass ?? 3.5
     this.lean = state?.lean.slice() ?? indices.map(() => 0)
     this.paint = state?.paint.slice() ?? indices.map(() => null)
+    this.innerPaint = state?.innerPaint.slice() ?? indices.map(() => null)
+    this.outerPattern = state?.outerPattern.slice() ?? indices.map(() => 'Band')
+    this.innerPattern = state?.innerPattern.slice() ?? indices.map(() => 'Band')
+    this.outerCut = state?.outerCut.slice() ?? indices.map(() => 0)
+    this.innerCut = state?.innerCut.slice() ?? indices.map(() => 0)
+    this.failure = state?.failure ?? ''
     this.open = state?.open ?? 0
     this.hand = state?.hand ?? 0
     this.mean = state?.mean.slice() ?? originalMean.slice()
@@ -173,6 +180,21 @@ export class Clay {
 
   rebuild() {
     this.section = this.open < 1 ? opening(this.open) : wall(this.mean, this.strain, forms[this.form].scale)
+    // Cuts remove material from the rebuilt wall. Keep the floor and lip
+    // intact and keep a sliver of mesh at a breakthrough for rendering.
+    if (this.open === 1) {
+      for (let i=1; i<N; i++) {
+        const outer = this.section[start+i]
+        const inner = this.section[top+LIP_STEPS+N-i]
+        const depth = this.outerCut[i] + this.innerCut[i]
+        if (!depth) continue
+        const remaining = outer[0] - inner[0] - depth
+        if (remaining < .006) this.failure = 'Cut through'
+        const fraction = Math.min(1, (outer[0]-inner[0]-.002)/depth)
+        outer[0] -= this.outerCut[i]*fraction
+        inner[0] += this.innerCut[i]*fraction
+      }
+    }
     this.height = Math.max(...this.section.map(p => p[1]))
   }
 
@@ -209,7 +231,7 @@ export class Clay {
     for (let i = 1; i <= N; i++) {
       const radius = this.mean[i]
       const area = originalArea[i] * Math.exp(-this.strain[i])
-      const thickness = area / (2 * radius)
+      const thickness = Math.max(.002, area / (2 * radius) - this.innerCut[i] - this.outerCut[i])
       const head = scale * capacity * above[i] / (Math.PI * area)
       const thin = (.13 / thickness) ** 1.5
       const centrifugal = spin * (radius * scale) ** 2
@@ -255,7 +277,8 @@ export class Clay {
   }
 
   // Inputs are normalized analog pressures and signed upward stick travel.
-  step(dt, left, right, lift, tool = 'Hands', pigment, moisture = .6) {
+  step(dt, left, right, lift, tool = 'Hands', pigment, moisture = .6, inside = false, pattern = 'Band') {
+    if (this.failure) return false
     const slip = (.7 + .5 * moisture) / Math.sqrt(this.scale)
     if (this.open < 1) {
       if (!right) return false
@@ -269,25 +292,48 @@ export class Clay {
     const pressure = Math.max(left, right)
     if (pressure && tool === 'Brush') {
       const color = left > right ? null : pigment
-      const reach = .55 + pressure * 1.8
+      const paint = inside ? this.innerPaint : this.paint
+      const motif = inside ? this.innerPattern : this.outerPattern
+      const reach = pattern === 'Band' ? .55 + pressure * 1.8 : 3 + pressure * 4
       let changed = false
       for (const i of indices) {
         if (i < before * N - reach && i < this.hand * N - reach) continue
         if (i > before * N + reach && i > this.hand * N + reach) continue
-        if (this.paint[i] !== color) {
-          this.paint[i] = color
+        if (paint[i] !== color || (color && motif[i] !== pattern)) {
+          paint[i] = color
+          motif[i] = color ? pattern : 'Band'
           changed = true
         }
       }
       return changed
     }
+    if (pressure && tool === 'Carve') {
+      const cuts = inside ? this.innerCut : this.outerCut
+      const paint = inside ? this.innerPaint : this.paint
+      const center = clamp((before+this.hand)*N/2, 2, N-2)
+      const width = right > left ? 1.35 : 4
+      for (let i=1; i<N; i++) {
+        const distance = (i-center)/width
+        if (Math.abs(distance) > 2.5) continue
+        cuts[i] += dt * pressure * (right > left ? .065 : .034) * Math.exp(-distance*distance) / this.scale
+        if (Math.abs(distance) < 1) paint[i] = null
+      }
+      this.rebuild()
+      return true
+    }
     if (pressure && tool === 'Rib') {
-      // A broad rigid edge spreads local ridges into neighboring rings.
+      // Lay a straight edge across a wide span, interpolating by physical
+      // height. R2 presses toward the opposite face, L2 only smooths.
       const next = this.mean.slice()
-      for (let i = 1; i <= N; i++) {
-        const weight = Math.exp(-((i/N - this.hand) ** 2) / .045)
-        const avg = (this.mean[Math.max(0,i-6)] + this.mean[Math.min(N,i+6)]) / 2
-        next[i] = mix(this.mean[i], avg, Math.min(.8, 10 * dt * pressure * slip * weight))
+      const center = Math.round(this.hand*N)
+      const lo = Math.max(0,center-15), hi = Math.min(N,center+15)
+      const y = i => this.section[start+i][1]
+      for (let i=lo+1; i<hi; i++) {
+        const weight = Math.sin(Math.PI*(i-lo)/(hi-lo)) ** 2
+        const chord = mix(this.mean[lo],this.mean[hi],(y(i)-y(lo))/(y(hi)-y(lo)))
+        const bend = (chord-this.mean[i])*pressure*4
+        const press = (inside ? 1 : -1)*right*.19
+        next[i] += dt*slip*weight*(bend+press)
       }
       this.applyRadius(next, dt)
       return true

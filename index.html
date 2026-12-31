@@ -26,7 +26,11 @@
       <h1 id="title">Open the center</h1>
       <p id="hint"></p>
       <div id="tools" role="group" aria-label="Tool">
-        <button>Hands</button><button>Rib</button><button>Brush</button>
+        <button>Hands</button><button>Rib</button><button>Brush</button><button>Carve</button>
+      </div>
+      <div id="surface" hidden>
+        <button id="side">Outside</button>
+        <select aria-label="Brush pattern" id="pattern"></select>
       </div>
       <div class="palette">
         <small id="paletteLabel">Clay body</small>
@@ -56,7 +60,7 @@
         </div>
       </div>
       <label class="camera"><small>Camera</small> <output id="degrees">35°</output>
-        <input type="range" aria-label="Camera elevation" id="camera" min="10" max="70" value="35">
+        <input type="range" aria-label="Camera elevation" id="camera" min="10" max="88" value="35">
       </label>
     </section>
   </main>
@@ -109,6 +113,8 @@
         <tr><td>Next tool / wet hands</td><td>R1 / L1</td><td>T / Space</td></tr>
         <tr><td>Color / starting shape</td><td>D-pad ↔ / ↕</td><td>Swatches / menu</td></tr>
         <tr><td>Lighter / heavier</td><td>L3 / R3</td><td>Clay menu</td></tr>
+        <tr><td>Inside / outside</td><td>Options</td><td>I</td></tr>
+        <tr><td>Brush pattern</td><td>Create</td><td>P</td></tr>
         <tr><td>Wheel speed</td><td>Right stick ↔</td><td>← / →</td></tr>
         <tr><td>Stop / resume wheel</td><td>Cross (×)</td><td>X</td></tr>
         <tr><td>Camera angle</td><td>Right stick ↕</td><td>↑ / ↓</td></tr>
@@ -118,8 +124,10 @@
       </tbody>
     </table>
     <p>Release the triggers and move back down for another pass. With a mouse, hold on the lump to open it, then drag up to pull or sideways to shape.</p>
+    <small>Surface tools</small>
+    <p>Use Options or I to switch sides with Rib, Brush or Carve. The camera tilts up for the inside. Press Create or P to change the brush pattern. The rib straightens a broad span. A loop tool cuts a narrow groove with R2 or a wide channel with L2.</p>
     <small>Wall stability</small>
-    <p>Thin walls, excess water and high RPM can buckle the clay. Slow the wheel and use the rib to shed water. Stopping the wheel stops throwing, but gravity still acts. Undo gives you time to recover.</p>
+    <p>Lingering with hard pressure can fold a wall. Thin walls, excess water and high RPM can buckle the clay. Slow the wheel and use the rib to shed water. Stopping the wheel stops throwing, but gravity still acts. Undo gives you time to recover.</p>
   </dialog>
   <dialog id="saveDialog">
     <small>Off the wheel</small>
@@ -137,9 +145,28 @@
     <small>Wheelwork</small>
     <h2>My shelf</h2>
     <p>Saved in this browser on this device. Export a GLB for a separate 3D copy.</p>
+    <p id="shelfPad" hidden>↕ Choose piece · □ Glaze or inspect · ○ Back</p>
     <div id="pieces"></div>
     <p role="status" id="shelfStatus"></p>
     <button class="primary" id="newLump">Start a new lump <span id="lumpKey"></span></button>
+  </dialog>
+  <dialog id="kiln">
+    <form method="dialog"><button aria-label="Close glaze preview">✕</button></form>
+    <small id="kilnStage">Glaze studio</small>
+    <h2 id="kilnTitle"></h2>
+    <div id="bath"><canvas width="480" height="480" id="sample" aria-label="Glazed pottery"></canvas></div>
+    <div class="actions" id="recipes">
+      <label>Glaze <select id="glaze"></select></label>
+      <label>Dip from rim <select id="depth"><option value=".25">25%</option><option value=".5">50%</option><option value=".75">75%</option><option value="1" selected>Full</option></select></label>
+      <button id="dip">Dip pot</button>
+      <label>Firing <select id="program"><option>Slow</option><option selected>Standard</option><option>Fast</option></select></label>
+      <button id="rinse">Rinse</button>
+      <span id="kilnPad" hidden>↔ Glaze · L1/R1 Depth · ↕ Firing · × Dip · △ Rinse · □ Fire</span>
+    </div>
+    <label>Viewing angle <input id="elevation" type="range" min="5" max="88" value="30"></label>
+    <progress id="heat" hidden max="1"></progress><p id="firing" role="status"></p>
+    <button class="primary" id="fire">Fire a copy</button>
+    <div id="kilnError" role="alert"></div>
   </dialog>
   <div id="update" hidden role="status"></div>
   <script type="module" src="/main.js"></script>

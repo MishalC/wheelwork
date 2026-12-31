@@ -1,9 +1,12 @@
-import { Clay, shapes, maxMass, pigments } from './clay.js'
+import { Clay, shapes, maxMass, pigments, patterns } from './clay.js'
 
 const key = 'wheelwork.handoff.v1'
 
-export function pack({ form, mass, open, hand, mean, strain, paint, water = .4, lean = Array(65).fill(0) }) {
-  return { form, mass, open, hand, mean, strain, paint, water, lean }
+export function pack(clay) {
+  const {form,mass,open,hand,mean,strain,paint,water=.4,lean=Array(65).fill(0),
+    innerPaint=paint.slice(),outerPattern=Array(65).fill('Band'),innerPattern=Array(65).fill('Band'),
+    innerCut=Array(65).fill(0),outerCut=Array(65).fill(0),failure=''} = clay
+  return {form,mass,open,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
 }
 
 export function restore(data) {
@@ -17,13 +20,20 @@ export function restore(data) {
       !data.lean.every(x => valid(x,0,.16)))) ||
     !data.mean.every(x => valid(x,.2,1.46)) || !data.strain.every(x => valid(x,-.2,1.16)) ||
     !data.paint.every(x => x === null || Object.values(pigments).includes(x))) throw Error('Incompatible clay state')
-  Object.assign(clay, pack(data))
+  const state = pack(data)
+  const rings = (a,check) => Array.isArray(a) && a.length === clay.mean.length && a.every(check)
+  if (![state.innerCut,state.outerCut].every(a=>rings(a,x=>valid(x,0,1))) ||
+      ![state.innerPattern,state.outerPattern].every(a=>rings(a,x=>patterns.includes(x))) ||
+      !rings(state.innerPaint,x=>x===null || Object.values(pigments).includes(x)) ||
+      !['','Wall folded','Slumped','Cut through'].includes(state.failure)) throw Error('Invalid surface')
+  Object.assign(clay, state)
   clay.rebuild()
   return clay
 }
 
 // The release builder stamps only hosted copies. Offline and dev builds never poll.
 export function watchRelease(game, choices, idle) {
+  const base = new URL('./',location.href)
   const current = document.querySelector('meta[name="wheelwork-build"]')?.content
   if (!current || location.protocol !== 'https:') return
   let saved
@@ -33,7 +43,7 @@ export function watchRelease(game, choices, idle) {
     if (data?.to === current) {
       const clay = restore(data.clay)
       const strokes = data.strokes.map(restore)
-      Object.assign(game, { clay, strokes, moisture:data.moisture, pigment:data.pigment, tool:data.tool })
+      Object.assign(game, { clay, strokes, moisture:data.moisture, pigment:data.pigment, tool:data.tool, inside:!!data.inside, pattern:data.pattern ?? 'Band' })
       if (Number.isFinite(data.speed)) {
         game.wheel.set(data.resume)
         game.wheel.set(data.speed)
@@ -48,12 +58,12 @@ export function watchRelease(game, choices, idle) {
     if (checking || pending || document.hidden) return
     checking = true
     try {
-      const response = await fetch('/version.json', { cache:'no-store' })
+      const response = await fetch(new URL('version.json',base), { cache:'no-store' })
       if (!response.ok) return
       const { version } = await response.json()
       if (!/^[a-f0-9]{16}$/.test(version) || version === current) return
       // Confirm both resources have switched before reloading a live session.
-      const page = await fetch('/?build=' + version, { cache:'no-store' })
+      const page = await fetch(new URL('?build=' + version,base), { cache:'no-store' })
       if (!page.ok || !(await page.text()).includes('name="wheelwork-build" content="' + version + '"')) return
       pending = true
       const note = document.getElementById('update')
@@ -66,9 +76,9 @@ export function watchRelease(game, choices, idle) {
           sessionStorage.setItem(key, JSON.stringify({
             to:version, clay:pack(game.clay), strokes:game.strokes.map(pack), ...choices(),
             speed:game.wheel.target, resume:game.wheel.resume,
-            moisture:game.moisture, pigment:game.pigment, tool:game.tool
+            moisture:game.moisture, pigment:game.pigment, tool:game.tool, inside:game.inside, pattern:game.pattern
           }))
-          location.replace('/?build=' + version)
+          location.replace(new URL('?build=' + version,base))
         } catch { note.textContent = 'New build ready · refresh when finished' }
       }, 1000)
     } catch { /* Try again after a transient network error. */ }

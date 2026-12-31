@@ -177,3 +177,64 @@ for (const id of [2,49]) test('Direct report '+id+' updates triggers and stops b
   assert.equal(common()[21],5)
   assert.equal(common()[12],0)
 })
+
+test('Hard stationary pressure warns, can be released and eventually ruins the throw', () => {
+  const g = vase()
+  const volumeBefore = volume(g.clay.section)
+  const press = {...idle,right:1}
+  run(g,1.6,press)
+  assert.equal(g.condition,'Buckling')
+  run(g,1)
+  assert.equal(g.stress,0)
+  run(g,4,press)
+  assert.equal(g.clay.failure,'Wall folded')
+  assert.equal(g.wheel.target,0)
+  assert.ok(Math.abs(volume(g.clay.section)-volumeBefore)<1e-8)
+  g.undo()
+  assert.equal(g.clay.failure,'')
+  assert.ok(g.wheel.target>0)
+})
+
+test('Overwet vase can slump past recovery and stop', () => {
+  const g = vase()
+  for(let i=0;i<4;i++) g.wet()
+  run(g,9)
+  assert.equal(g.clay.failure,'Slumped')
+  assert.equal(g.wheel.rpm,0)
+})
+
+test('Interior carving removes material, cuts through and undoes independently of painted sides', () => {
+  const g = vase()
+  const press = {...idle,right:1}
+  g.tool = 'Brush'
+  run(g,.1,press)
+  run(g,.1)
+  g.inside = true
+  g.pattern = 'Diamonds'
+  run(g,.1,press)
+  run(g,.1)
+  const prev = restore(JSON.parse(JSON.stringify(pack(g.clay))))
+  assert.equal(prev.innerPattern[35],'Diamonds')
+  assert.equal(prev.outerPattern[35],'Band')
+  g.tool = 'Carve'
+  run(g,.3,press)
+  assert.equal(g.clay.contact.r,prev.contact.r)
+  assert.ok(volume(g.clay.section)<volume(prev.section))
+  assert.equal(g.clay.innerPaint[35],null)
+  assert.ok(g.clay.paint[35])
+  run(g,10,press)
+  assert.equal(g.clay.failure,'Cut through')
+  g.undo()
+  assert.deepEqual(g.clay,prev)
+})
+
+test('Rib pressure shapes from the active face', () => {
+  const shape = inside => {
+    const g = vase()
+    g.tool = 'Rib'
+    g.inside = inside
+    run(g,.5,{...idle,right:1})
+    return g.clay.contact.r
+  }
+  assert.ok(shape(true)-shape(false)>.04)
+})

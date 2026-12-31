@@ -6,6 +6,10 @@ export class Throwing {
   wheel = new Wheel()
   strokes = []
   tool = 'Hands'
+  inside = false
+  pattern = 'Band'
+  stress = 0
+  stressBand = 0
   pigment = '#254d95'
   moisture = .6
   pressing = false
@@ -33,6 +37,7 @@ export class Throwing {
 
   undo() {
     if (!this.strokes.length) return
+    if (this.clay.failure && !this.wheel.target) this.wheel.toggle()
     this.clay = this.strokes.pop()
     this.stop()
     this.clearFailure()
@@ -44,6 +49,7 @@ export class Throwing {
   reset(form = this.clay.form) {
     this.remember(this.clay)
     const previous = this.clay
+    if (previous.failure && !this.wheel.target) this.wheel.toggle()
     this.clay = Clay.blank(form)
     if (previous.form === form) this.clay.mass = previous.mass
     this.stop()
@@ -54,6 +60,7 @@ export class Throwing {
     this.buckle = null
     this.strainTime = 0
     this.grace = 0
+    this.stress = 0
     this.risk = 0
   }
 
@@ -64,6 +71,8 @@ export class Throwing {
   }
 
   get condition() {
+    if (this.clay.failure) return this.clay.failure
+    if (this.stress > .5) return 'Buckling'
     if (this.buckle) return this.clay.height < this.buckle.height * .88 ? 'Collapsing' : 'Sagging'
     if (this.risk > 1) return 'Unstable'
     if (this.clay.water >= .74) return 'Too wet'
@@ -71,7 +80,49 @@ export class Throwing {
     return 'Stable'
   }
 
+  // Hard pressure held on one band drives it off axis. Moving along
+  // the wall distributes that load. Thin walls and high RPM amplify it.
+  loadWall(dt, left, right, lift, work) {
+    const c = this.clay
+    const band = c.hand*64
+    const force = Math.max(left,right)
+    const moving = Math.abs(lift) > .12 && (lift > 0 ? band < 64 : band > 0)
+    const hard = Math.max(0,(force-.58)/.42)
+    const thin = Math.min(2,.15 / Math.max(.04,c.contact.gauge))
+    const overload = hard*work*(.14+.16*thin)*(1+c.water-.4)
+    if (Math.abs(band-this.stressBand)>5) this.stress = 0
+    if (!this.stress) this.stressBand = band
+    const stationary = this.tool === 'Hands' && !moving && band > 3 && !this.grace
+    this.stress = Math.max(0,this.stress + dt*(stationary && overload ? overload : -.85))
+    if (this.stress < .5 || !stationary || !overload) return
+    if (!this.pressing) {
+      this.remember(new Clay(c))
+      this.pressing = true
+    }
+    for (let i=1; i<=64; i++) {
+      const bend = Math.min(1, Math.max(0,(i-band+7)/12))
+      c.lean[i] = Math.min(.16,c.lean[i]+dt*overload*bend*.3)
+    }
+    c.rebuild()
+    if (this.stress >= 1) this.collapse('Wall folded',band)
+  }
+
+  collapse(reason,band) {
+    const c = this.clay
+    const next = c.mean.slice()
+    for (let i=1; i<=64; i++) {
+      const fold = Math.exp(-((i-band)**2)/130)*Math.min(1,i/8)
+      c.strain[i] = Math.max(-.2,c.strain[i] - fold*.95)
+      next[i] += .25*fold
+      c.lean[i] = Math.min(.16,c.lean[i]+.14*fold)
+    }
+    c.applyRadius(next,.02)
+    c.failure = reason
+    this.wheel.set(0)
+  }
+
   settle(dt) {
+    if (this.clay.failure) return false
     const state = this.clay.stability(this.wheel.rpm)
     this.risk = state.peak
     this.grace = Math.max(0, this.grace - dt)
@@ -90,12 +141,17 @@ export class Throwing {
     }
     if (before) this.remember(before)
     this.buckle ??= { index: state.index, height }
+    if (this.clay.height < this.buckle.height*.50) this.collapse('Slumped',this.buckle.index)
     return true
   }
 
   step(dt, { left, right, lift }) {
     if (dt <= 0) return false
     this.wheel.advance(dt, this.clay.mass)
+    if (this.clay.failure) {
+      this.wheel.set(0)
+      return false
+    }
     if (!left && !right) {
       this.waitForRelease = false
       this.openedWithRight = false
@@ -119,7 +175,7 @@ export class Throwing {
     const steps = Math.ceil(dt * 90)
     for (let i = 0; i < steps; i++) {
       changed = this.clay.step(dt / steps, left * work, right * work, blocked ? 0 : lift,
-        tool, this.pigment, this.moisture) || changed
+        tool, this.pigment, this.moisture, this.inside, this.pattern) || changed
       if (opening && this.clay.open === 1) break
     }
     if (changed && previous) this.remember(previous)
@@ -127,6 +183,9 @@ export class Throwing {
       this.openedWithRight = !left
       this.pressing = false
     } else if (changed) this.pressing = true
+
+    if (this.clay.failure) this.wheel.set(0)
+    else if (!opening) this.loadWall(dt,left,right,lift,work)
 
     // Gravity continues between strokes, including with the motor off.
     let moved = false

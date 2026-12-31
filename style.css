@@ -219,3 +219,40 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
   header { gap:4px }
   .cutting section { display:none }
 }
+
+#tools button { padding-inline: clamp(5px,.6vw,12px) }
+#surface:not([hidden]) { display:flex; align-items:center; margin-top:8px; gap:6px; flex-wrap:wrap }
+#surface button, #pattern { font-size:13px; padding:6px 10px; margin:0 }
+#side { color:#265862; background:#effcf98c }
+#side::after { content:'↔' }
+@media(max-height:710px) {
+  aside:has(#surface:not([hidden])) .palette { margin-top:6px }
+  #surface:not([hidden]) { margin-top:4px }
+  #tools { margin-top:4px }
+  #hint { min-height:4.5em }
+}
+@media(max-width:1020px) { #tools {display:grid;grid-template-columns:1fr 1fr;border-radius:16px} }
+
+#sample { width:min(34vh,100%); height:auto; margin:8px auto; border-radius:16px; cursor:default }
+#recipes { margin:14px 0; justify-content:space-between }
+#recipes[hidden], #fire[hidden] { display:none }
+#kilnTitle { overflow-wrap:anywhere }
+#kilnError { color:#a32e1f }
+
+#bath { width:min(30vh,100%); margin:auto; position:relative; border-radius:14px; overflow:hidden; background:#f5ead9 }
+#sample { margin:0; width:100% }
+#bath.dipping::after { content:''; position:absolute; inset:0; background:var(--liquid); opacity:.85; animation:dip 1.1s ease-in-out both }
+#bath.dipping canvas { animation:invert 1.1s ease-in-out both }
+@keyframes dip { 0%,100% {transform:translateY(102%)} 42%,60% {transform:translateY(var(--line))} }
+@keyframes invert { 0%,100% {transform:rotate(0)} 34%,70% {transform:rotate(180deg)} }
+#recipes { gap:10px; margin:10px 0 }
+#recipes select { padding:6px }
+#recipes button { padding:7px 14px }
+#dip { background:#315f59; color:white }
+#heat { accent-color:#b55226; width:100%; margin-top:10px }
+#firing { margin:10px 0; line-height:1.4 }
+#kiln { padding:22px }
+#kilnTitle { margin:6px 0 12px }
+
+#kilnPad, #shelfPad { font-size:12px; color:#774832 }
+#pieces button:focus { outline:2px solid #914321 }

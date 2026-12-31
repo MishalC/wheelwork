@@ -38,7 +38,16 @@ With a mouse, press and hold on the lump until it opens, then release. Drag upwa
 
 Choose Lump to throw from scratch, or Cup, Bowl, Vase or Plate for an opened starting form. Reset keeps the selected weight. Switching forms starts a new piece and is undoable. The weight selector changes the whole piece in 250 g steps. Lump supports 0.5–5 kg. Each blank has its own upper limit so it fits on the wheel. The simulator assumes a wet density of 1.8 kg per liter. Scaling changes the physical dimensions and resistance while keeping the same proportions.
 
-Once the center is open, use Hands to shape, Rib to smooth with either trigger, or Brush to apply a band with R2 and erase with L2. Widen the brush stroke with more pressure. Each band wraps the inside and outside of the same clay rings. Wet hands for smoother, easier shaping. Moisture dries gradually and falls faster when pressing the clay. The camera starts at 35 degrees and adjusts from 10 to 70 degrees.
+Once the center is open, use R1 or T to cycle tools. With a tool selected, press Options or I to change sides. Inside starts overhead for open forms and in cutaway for vases. Lower the camera below 65° to see a section of the interior. This display aid disappears when you cut the piece free.
+
+| Tool | L2 or A | R2 or D |
+| --- | --- | --- |
+| Hands | Narrow | Widen |
+| Rib | Straighten the wall across the rib | Straighten and push from the chosen side |
+| Brush | Erase | Apply the selected motif |
+| Carve | Cut a wide channel | Cut a narrow groove |
+
+Create or P changes the brush between Band, Wave, Diamonds and Checks. D-pad left/right selects a pigment. Paint and carving follow the clay rings independently on each side. Carving takes material away and can cut through. The weight selector represents the starting mass.
 
 ## Wheel speed and wet clay
 
@@ -46,11 +55,17 @@ The motor starts at 45 RPM. Adjust it from 0 to 150 RPM and watch the actual spe
 
 Hand moisture and clay wetness are separate. A splash lubricates your hands. Repeated splashes soften the clay and can weaken the walls. Watch the condition below Wet hands and the red warning ring. When the clay is unstable, slow down, switch to Rib and press a trigger to take off excess water. Narrow a thin area with L2. Undo gives an unstable piece four seconds to recover before it can start sagging again.
 
+High pressure held in one place makes the wall lean and fold. Release when the ring goes red or move along the wall. A severely slumped wall, a fold or a breakthrough ends the throw. Use Square or Z to undo, or Triangle or R to start over.
+
 ## Cutting and saving
 
 Once the center is open, select Cut & save. The wheel coasts to a stop. Tension the wire with both triggers and pull the left stick toward you, or hold S or the on-screen button. Release to pause. Use Circle or Back to wheel to cancel. After the cut, enter a name or accept the default and save to the shelf.
 
 Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Wheelwork save.
+
+Choose Glaze & fire on the shelf. Select a bath and a depth measured from the rim. Dip up to three times, or rinse to try a different glaze. Set a slow, standard or fast schedule and fire a copy. Keep the dialog open during the cycle. Inspect the cooled piece and export its 3D model, including any crack. Your original stays on the shelf.
+
+The game uses a simplified single firing. Each ring heats and cools according to its thickness. Moisture, uneven heating, carved grooves, lean, stretching and glaze thickness contribute to stress. If peak stress reaches the failure threshold, a visible crack appears at the weakest band. The result shows the cause and the height above the original foot. Firing uses a fixed 10% linear shrinkage. Glaze color affects appearance, while coat count and dip depth affect firing. Temperatures and times are gameplay parameters.
 
 ## Controller feedback
 
