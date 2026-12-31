@@ -1,14 +1,43 @@
 import { Throwing } from './throwing.js'
 import { studio } from './studio.js'
-import { controls, feedback } from './controller.js'
+import { Clay, shapes, pigments, maxMass } from './clay.js'
+import { frameMeter } from './rumble.js'
+import { watchRelease } from './updates.js'
+import { controls, feedback, analog } from './controller.js'
 
 const game = new Throwing()
 const view = studio(game.clay)
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]))
 const dialog = document.querySelector('dialog')
-const vibrate = feedback(ui.usb, ui.status)
+const vibrate = feedback(ui, getPad)
 const keys = new Set()
 let drag = null
+let angle = 35
+const tools = ['Hands', 'Rib', 'Brush']
+const meter = frameMeter()
+const cycle = (list, current, delta = 1) => list[(list.indexOf(current) + list.length + delta) % list.length]
+for (const shape of shapes) ui.form.add(new Option(shape, shape))
+ui.form.onchange = () => {
+  game.reset(ui.form.value)
+  chooseTool('Hands')
+  ui.form.blur()
+}
+ui.mass.onchange = () => {
+  game.remember(new Clay(game.clay))
+  game.clay.mass = Number(ui.mass.value)
+  ui.mass.blur()
+}
+function wet() { game.moisture = 1 }
+ui.wet.onclick = wet
+ui.camera.oninput = () => { angle = Number(ui.camera.value) }
+function chooseTool(tool) {
+  game.stop()
+  game.tool = tool
+  for (const btn of ui.tools.children) btn.setAttribute('aria-pressed', btn.textContent === tool)
+  palette()
+}
+for (const btn of ui.tools.children) btn.onclick = () => chooseTool(btn.textContent)
+
 
 ui.undo.onclick = () => game.undo()
 ui.reset.onclick = () => game.reset()
@@ -18,7 +47,10 @@ ui.settings.onclick = () => {
 }
 addEventListener('keydown', e => {
   if (dialog.open || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
-  if (e.code === 'KeyZ') game.undo()
+  if (e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.code.startsWith('Arrow'))) return
+  if (e.code === 'Space') { e.preventDefault(); wet() }
+  else if (e.code === 'KeyT') chooseTool(cycle(tools,game.tool))
+  else if (e.code === 'KeyZ') game.undo()
   else if (e.code === 'KeyR') game.reset()
   else keys.add(e.code)
 })
@@ -45,7 +77,7 @@ canvas.onpointerdown = e => {
       else hi = clay.hand
     }
   }
-  drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, side: hit.x < 0 ? -1 : 1, opening: clay.open < 1 }
+  drag = { hand: clay.hand, x: e.clientX, y: e.clientY, dx: 0, dy: 0, side: hit.x < 0 ? -1 : 1, opening: clay.open < 1 }
 }
 canvas.onpointermove = e => {
   if (!drag) return
@@ -56,6 +88,11 @@ canvas.onlostpointercapture = canvas.onpointerup = () => { drag = null }
 
 function mouseInput() {
   if (drag.opening) return { left: 0, right: 1, lift: 0 }
+  if (game.tool !== 'Hands') {
+    const clay = game.clay
+    clay.hand = Math.min(1, Math.max(0, drag.hand + drag.dy / (innerHeight * .4)))
+    return { left: 0, right: 1, lift: 0 }
+  }
   if (drag.dy > Math.max(6, Math.abs(drag.dx))) {
     return { left: 1, right: 1, lift: Math.min(1, drag.dy / 70) }
   }
@@ -64,19 +101,27 @@ function mouseInput() {
 }
 
 const colors = { Terracotta: '#b96140', Porcelain: '#eddfc9', Celadon: '#749888', Basalt: '#494341' }
-for (const [name, color] of Object.entries(colors)) {
-  const btn = document.createElement('button')
-  btn.title = name
-  btn.setAttribute('aria-label', name)
-  btn.style.backgroundColor = color
-  ui.colors.append(btn)
-  btn.onclick = () => {
-    for (const swatch of ui.colors.children) swatch.setAttribute('aria-pressed', swatch === btn)
-    ui.material.textContent = name
-    view.color(color)
+let body = 'Terracotta'
+function palette() {
+  const brush = game.tool === 'Brush'
+  ui.paletteLabel.textContent = brush ? 'Paint' : 'Clay body'
+  ui.colors.replaceChildren()
+  for (const [name, color] of Object.entries(brush ? pigments : colors)) {
+    const btn = document.createElement('button')
+    btn.title = name
+    btn.setAttribute('aria-label', name)
+    btn.style.backgroundColor = color
+    ui.colors.append(btn)
+    btn.onclick = () => {
+      for (const swatch of ui.colors.children) swatch.setAttribute('aria-pressed', swatch === btn)
+      ui.material.textContent = name
+      if (brush) game.pigment = color
+      else { body = name; view.color(color) }
+    }
+    if (brush ? color === game.pigment : name === body) btn.click()
   }
-  if (name === 'Terracotta') btn.click()
 }
+chooseTool('Hands')
 
 function label(el, value) {
   if (el.textContent !== value) el.textContent = value
@@ -129,25 +174,95 @@ function showState(pad, input) {
   } else {
     hint = pad ? 'Squeeze L2 to narrow or R2 to widen. Use the left stick to move along the wall.' : 'Press A to narrow or D to widen. Move with W and S, or drag sideways.'
   }
-  label(ui.stage, 'Throwing · 0' + stage + ' / 03')
-  label(ui.title, ['','Open the center','Pull the walls','Shape the pot'][stage])
+  const brush = game.tool === 'Brush'
+  const rib = game.tool === 'Rib'
+  if (!opening && brush) {
+    hint = pad ? 'Hold R2 to paint, L2 to erase. Move with the left stick and change color with the D-pad.' :
+      'Drag on the wall or hold D to paint. Hold A to erase. Move with W and S.'
+  } else if (!opening && rib) {
+    hint = pad ? 'Hold either trigger and move the left stick to smooth ridges.' :
+      'Drag the rib across the clay or hold D and move with W and S to smooth ridges.'
+  } else if (!opening && clay.form !== 'Lump' && clay.hand <= .96) {
+    hint = pad ? 'L2 narrows and R2 widens. Squeeze both and lift to pull.' : 'Drag up to pull or sideways to shape. Press T to change tools.'
+  }
+  if (game.moisture < .16 && !brush && !rib) hint = (pad ? 'Press L1' : 'Press Space') + ' to wet your hands for a smoother pull.'
+  if (!opening && (brush || rib || clay.form !== 'Lump')) {
+    label(ui.stage, clay.form === 'Lump' ? 'Free throw' : clay.form)
+    label(ui.title, brush ? 'Paint bands' : rib ? 'Smooth the wall' : 'Shape the ' + clay.form.toLowerCase())
+  } else {
+    label(ui.stage, 'Throwing · 0' + stage + ' / 03')
+    label(ui.title, ['','Open the center','Pull the walls','Shape the pot'][stage])
+  }
   label(ui.hint, hint)
-  label(ui.height, (clay.height * 10).toFixed(1))
+  label(ui.water, Math.round(game.moisture * 100) + '%')
+  label(ui.degrees, Math.round(angle) + '°')
+  if (+ui.camera.value !== Math.round(angle)) ui.camera.value = Math.round(angle)
+  if (ui.form.value !== clay.form) ui.form.value = clay.form
+  if (ui.mass.dataset.form !== clay.form) {
+    ui.mass.dataset.form = clay.form
+    ui.mass.replaceChildren()
+    for (let kg = .5; kg <= maxMass(clay.form); kg += .25) ui.mass.add(new Option(kg + ' kg', kg))
+  }
+  if (+ui.mass.value !== clay.mass) ui.mass.value = clay.mass
+  ui.pullBinding.hidden = !opening && (brush || rib)
+  label(ui.innerAction, opening ? 'Narrow' : brush ? 'Erase' : rib ? 'Smooth' : 'Narrow')
+  label(ui.height, (clay.height * clay.scale * 10).toFixed(1))
   label(ui.detail, opening ? 'Opening' : 'Wall thickness')
-  label(ui.value, opening ? String(Math.floor(clay.open * 100)) : (gauge * 100).toFixed(1))
+  label(ui.value, opening ? String(Math.floor(clay.open * 100)) : (gauge * clay.scale * 100).toFixed(1))
   label(ui.unit, opening ? '%' : 'mm')
-  label(ui.outerAction, opening ? 'Open' : 'Widen')
+  label(ui.outerAction, opening ? 'Open' : brush ? 'Paint' : rib ? 'Smooth' : 'Widen')
   ui.undo.disabled = !game.strokes.length
   ui.left.style.width = input.left * 100 + '%'
   ui.right.style.width = input.right * 100 + '%'
 }
 
-let prev = 0, last = {}
+let prev = 0, last = {}, held = [], lastInput = 0
+function shortcuts(pad, dt, paused) {
+  const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
+  const tapped = i => down[i] && !held[i]
+  if (!paused) {
+    if (tapped(4)) wet()
+    if (tapped(5)) chooseTool(cycle(tools, game.tool))
+    if (tapped(10) || tapped(11)) {
+      const mass = game.clay.mass + (tapped(10) ? -.25 : .25)
+      if (mass >= .5 && mass <= maxMass(game.clay.form)) {
+        ui.mass.value = mass
+        ui.mass.onchange()
+      }
+    }
+    if (tapped(12) || tapped(13)) {
+      ui.form.value = cycle(shapes, game.clay.form, tapped(12) ? -1 : 1)
+      ui.form.onchange()
+    }
+    if (tapped(14) || tapped(15)) {
+      const buttons = [...ui.colors.children]
+      cycle(buttons, ui.colors.querySelector('[aria-pressed=true]'), tapped(14) ? -1 : 1).click()
+    }
+    const rise = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown')) - analog(pad?.axes[3] ?? 0, .15)
+    angle = Math.min(70, Math.max(10, angle + rise * 35 * dt))
+    if (rise || down.some(Boolean)) lastInput = performance.now()
+  }
+  held = down
+}
+
+const saved = watchRelease(game, () => ({ angle, body }), () =>
+  !dialog.open && !drag && !keys.size && performance.now() - lastInput > 2500)
+if (saved) {
+  angle = saved.angle
+  body = saved.body
+  view.color(colors[body])
+  chooseTool(game.tool)
+}
+for (const action of ['pointerdown','keydown','input']) {
+  addEventListener(action, () => { lastInput = performance.now() })
+}
+
 view.animate(time => {
   const dt = Math.min(.10, (time - prev) / 1000)
   prev = time
   const pad = getPad()
-  const paused = !document.hasFocus() || dialog.open
+  const paused = !document.hasFocus() || document.hidden || dialog.open
+  shortcuts(pad, dt, paused)
   const buttons = controls(pad, keys)
   const input = paused ? {left: 0, right: 0, lift: 0} : drag ? mouseInput() : buttons
   if (!paused) {
@@ -155,10 +270,17 @@ view.animate(time => {
     else if (buttons.undo && !last.undo) game.undo()
   }
   last = buttons
-  const changed = game.step(dt, input)
+  if (!paused) game.step(dt, input)
   const pressure = Math.max(input.left, input.right)
-  vibrate(pad, time, changed && !drag ? pressure : 0, game.clay.contact.gauge || .48)
+  if (pressure || input.lift) lastInput = performance.now()
   showControls(pad)
   showState(pad, input)
-  view.draw(game.clay, dt, pressure)
+  const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture)
+  vibrate(pad, time, {
+    angle: rotation, paused, pressure, gauge: (game.clay.contact.gauge || .48) * game.clay.scale,
+    tool: game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
+    lifting: input.lift > 0 && input.left && input.right
+  })
+  const fps = meter(time)
+  if (fps != null) label(ui.fps, fps + ' FPS')
 })

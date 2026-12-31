@@ -3,6 +3,9 @@ import { Clay } from './clay.js'
 export class Throwing {
   clay = new Clay()
   strokes = []
+  tool = 'Hands'
+  pigment = '#254d95'
+  moisture = .6
   pressing = false
   waitForRelease = false
   openedWithRight = false
@@ -18,9 +21,11 @@ export class Throwing {
     this.stop()
   }
 
-  reset() {
+  reset(form = this.clay.form) {
     this.remember(this.clay)
-    this.clay = new Clay()
+    const previous = this.clay
+    this.clay = Clay.blank(form)
+    if (previous.form === form) this.clay.mass = previous.mass
     this.stop()
   }
 
@@ -41,6 +46,11 @@ export class Throwing {
     if (this.openedWithRight && !left) return false
     if (left) this.openedWithRight = false
     const opening = this.clay.open < 1
+    const tool = opening ? 'Hands' : this.tool
+    const pressure = Math.max(left, right)
+    if (tool === 'Hands') {
+      this.moisture = Math.max(0, this.moisture - dt * (.002 + .026 * pressure))
+    }
     // Only commit a snapshot if contact actually deforms the pot.
     const contact = opening ? right : (left || right)
     const previous = contact && !this.pressing ? new Clay(this.clay) : null
@@ -48,7 +58,7 @@ export class Throwing {
     // Substeps keep the finger footprint smooth even on slower GPUs.
     const steps = Math.ceil(dt * 90)
     for (let i = 0; i < steps; i++) {
-      changed = this.clay.step(dt / steps, left, right, lift) || changed
+      changed = this.clay.step(dt / steps, left, right, lift, tool, this.pigment, this.moisture) || changed
       if (opening && this.clay.open === 1) break
     }
     if (changed && previous) this.remember(previous)

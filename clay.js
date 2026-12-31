@@ -74,7 +74,7 @@ const fractions = weights.map(w => w / total)
 // Each ring keeps its fraction of the wall material. A pinch reduces its
 // annular area, so it has to grow vertically. Account for the rounded lip
 // separately, returning any clay released there to the wall.
-function wall(mean, strain) {
+function wall(mean, strain, scale = 1) {
   const out = [], inn = []
   for (const i of indices) {
     const half = originalArea[i] * Math.exp(-strain[i]) / (4 * mean[i])
@@ -82,7 +82,7 @@ function wall(mean, strain) {
     inn.push(mean[i] - half)
   }
   const cap = lip(out[N], inn[N])
-  const body = wallVolume - volume(cap)
+  const body = wallVolume * scale - volume(cap)
   const ys = [FLOOR]
   for (let i = 1; i <= N; i++) {
     ys.push(ys[i-1] + body * fractions[i-1] / wallArea(out, inn, i))
@@ -111,8 +111,51 @@ function opening(amount) {
   return section
 }
 
+// Blanks use different amounts of clay. Once selected, each blank keeps
+// its own material volume and the same protected foot as free throwing.
+const forms = {
+  Lump: { scale: 1 },
+  Cup: { scale: .59, strain: .78, radius: u => .56 + .10*u },
+  Bowl: { scale: .79, strain: .35, radius: u => .65 + .60*Math.sin(1.42*u) },
+  Vase: { scale: 1, strain: 1.04, radius: u => .46 + .46*Math.exp(-((u-.36)**2)/.095) + .10*u**14 },
+  Plate: { scale: .44, strain: -.12, radius: u => .65 + .68*(1 - (1-u)**1.75) }
+}
+// 1 scene unit = 1 dm. Approximate wet clay density in kg per liter.
+const density = 1.8
+export const referenceMass = form => density * (volume(base) + wallVolume * forms[form].scale)
+export const maxMass = form => Math.min(5, Math.floor(referenceMass(form) * (1.68 / 1.46) ** 3 * 4) / 4)
+export const shapes = Object.keys(forms)
+export const pigments = {
+  Cobalt: '#254d95', Chalk: '#fff5d6', Jade: '#20796c', Ochre: '#e7a23e', Plum: '#833952', Ink: '#292732'
+}
+
+export function bandIndex(j) {
+  return clamp(Math.min(j - start, top + N + LIP_STEPS - j), 0, N)
+}
+
 export class Clay {
+  static blank(form) {
+    const clay = new Clay()
+    const profile = forms[form]
+    if (!profile?.radius) return clay
+    clay.form = form
+    clay.mass = Math.round(referenceMass(form) * 4) / 4
+    clay.open = 1
+    clay.hand = .55
+    for (const i of indices) {
+      const u = i / N
+      const blend = smooth(Math.min(1, u / .18))
+      clay.mean[i] = mix(originalMean[i], profile.radius(u), blend)
+      clay.strain[i] = profile.strain * blend
+    }
+    clay.rebuild()
+    return clay
+  }
+
   constructor(state) {
+    this.form = state?.form ?? 'Lump'
+    this.mass = state?.mass ?? 3.5
+    this.paint = state?.paint.slice() ?? indices.map(() => null)
     this.open = state?.open ?? 0
     this.hand = state?.hand ?? 0
     this.mean = state?.mean.slice() ?? originalMean.slice()
@@ -126,8 +169,12 @@ export class Clay {
   }
 
   rebuild() {
-    this.section = this.open < 1 ? opening(this.open) : wall(this.mean, this.strain)
+    this.section = this.open < 1 ? opening(this.open) : wall(this.mean, this.strain, forms[this.form].scale)
     this.height = Math.max(...this.section.map(p => p[1]))
+  }
+
+  get scale() {
+    return Math.cbrt(this.mass / referenceMass(this.form))
   }
 
   get contact() {
@@ -144,18 +191,45 @@ export class Clay {
   }
 
   // Inputs are normalized analog pressures and signed upward stick travel.
-  step(dt, left, right, lift) {
+  step(dt, left, right, lift, tool = 'Hands', pigment, moisture = .6) {
+    const slip = (.7 + .5 * moisture) / Math.sqrt(this.scale)
     if (this.open < 1) {
       if (!right) return false
-      this.open = Math.min(1, this.open + dt * right * .82)
+      this.open = Math.min(1, this.open + dt * right * .82 * slip)
       this.rebuild()
       return true
     }
 
     const before = this.hand
     this.hand = clamp(before + dt * lift * .62 / Math.sqrt(this.height), 0, 1)
+    const pressure = Math.max(left, right)
+    if (pressure && tool === 'Brush') {
+      const color = left > right ? null : pigment
+      const reach = .55 + pressure * 1.8
+      let changed = false
+      for (const i of indices) {
+        if (i < before * N - reach && i < this.hand * N - reach) continue
+        if (i > before * N + reach && i > this.hand * N + reach) continue
+        if (this.paint[i] !== color) {
+          this.paint[i] = color
+          changed = true
+        }
+      }
+      return changed
+    }
+    if (pressure && tool === 'Rib') {
+      // A broad rigid edge spreads local ridges into neighboring rings.
+      const next = this.mean.slice()
+      for (let i = 1; i <= N; i++) {
+        const weight = Math.exp(-((i/N - this.hand) ** 2) / .045)
+        const avg = (this.mean[Math.max(0,i-6)] + this.mean[Math.min(N,i+6)]) / 2
+        next[i] = mix(this.mean[i], avg, Math.min(.8, 10 * dt * pressure * slip * weight))
+      }
+      this.applyRadius(next, dt)
+      return true
+    }
     const pinch = Math.min(left, right)
-    const pull = Math.max(0, this.hand - before) * pinch
+    const pull = Math.max(0, this.hand - before) * pinch * slip
     // Give both fingers a little tolerance for uneven trigger travel.
     const bias = right - left
     const shape = Math.sign(bias) * Math.max(0, Math.abs(bias) - .25 * pinch)
@@ -173,8 +247,13 @@ export class Clay {
       const limit = 1.16
       const give = clamp((limit - this.strain[i]) / .45, 0, 1)
       this.strain[i] = Math.min(limit, this.strain[i] + .32 * pull * brush * give / width)
-      next[i] += shape * dt * .39 * brush
+      next[i] += shape * dt * .39 * brush * slip
     }
+    this.applyRadius(next, dt)
+    return true
+  }
+
+  applyRadius(next, dt) {
     for (let i = 1; i <= N; i++) {
       // Nearby clay shares a little of the load. Limit the inside bore,
       // outside diameter and radial thickness without discarding material.
@@ -185,6 +264,5 @@ export class Clay {
       this.mean[i] = clamp(mix(next[i], avg, Math.min(.48, dt * 10)), low, high)
     }
     this.rebuild()
-    return true
   }
 }

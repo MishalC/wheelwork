@@ -81,3 +81,70 @@ th, td { border-bottom: 1px solid #67432430; padding: 7px 0 }
   .history { flex-direction: column }
   #hint { min-height: 0 }
 }
+
+/* Studio controls */
+.forms, select, #fps { font-size: 14px }
+.forms { margin-right: auto; margin-left: 3vw }
+select { margin-left: 6px; padding: 8px 12px; border: 1px solid #67432445; border-radius: 12px; background: #fff8ec88; color: inherit }
+#fps { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 66px; text-align: right }
+aside, section { top: 50% }
+#hint { min-height: 6.6em }
+#tools { display: flex; padding: 3px; background: #67432413; border-radius: 28px; width: fit-content; margin-top: 1.5vh }
+#tools button { padding: 9px clamp(8px, .95vw, 18px); font-size: 14px; border: 0; background: transparent }
+#tools button[aria-pressed=true] { background: #623b28; color: #fff7eb }
+#tools button:hover:not([aria-pressed=true]) { background: #ffffff78 }
+.palette { margin-top: 3vh }
+#colors { gap: 6px }
+#colors button { width: clamp(23px, 2.45vw, 39px) }
+#wet { margin-top: 2.5vh; color: #265862; border-color: #38696955; background: #effcf98c; font-size: 14px }
+#water, #degrees { font-variant-numeric: tabular-nums; font-weight: 600 }
+.camera { display: block; margin-top: 4vh }
+#degrees { float: right; font-size: 14px }
+input[type=range] { cursor: pointer; accent-color: #a9512f; width: 100%; margin: 12px 0 0 }
+#mix { margin: 10px 0 20px }
+#mix label { display: grid; grid-template-columns: 54px 1fr 40px; gap: 10px; align-items: center; margin: 11px 0 }
+#mix input { margin: 0 }
+#testRumble { display: inline-block; margin-right: 10px }
+#rumbleStatus { font-size: 13px }
+#update { position: absolute; z-index: 2; bottom: 15%; left: 50%; transform: translateX(-50%); border-radius: 32px; background: #513b2c; color: #fff7ea; padding: 10px 20px }
+@media(max-height:730px), (max-width:1080px) {
+  #hint { font-size: 13px; line-height: 1.5; min-height: 6em }
+  h1 { font-size: 27px; margin: 8px 0 }
+  #colors { margin: 8px 0 6px }
+  #tools button { font-size: 13px; padding: 8px }
+  #wet { margin-top: 12px; padding: 8px 12px }
+  .palette { margin-top: 12px }
+  aside { max-width: 22%; left: 3% }
+  .device { gap: 10px }
+}
+@media(max-width:900px) {
+  #info { display: none }
+  #colors { flex-wrap: wrap }
+  #tools button { font-size: 12px; padding: 7px 6px }
+  #wet { font-size: 12px; gap: 4px }
+  #wet svg { display: none }
+  .bindings { flex-wrap: wrap; gap: 8px }
+}
+@media(max-aspect-ratio:1/1) {
+  aside, section { top: 12%; transform: none }
+  aside { max-width: 60% }
+  section { width: 26% }
+  .palette { position: absolute; top: 57vh; left: 0; margin: 0; width: 220px }
+  #wet { position: absolute; top: 57vh; left: 62vw; white-space: nowrap }
+  #hint { min-height: 0 }
+  .measurement { margin: 0 0 8px }
+  .camera { margin-top: 10px }
+  .force { margin: 6px 0 }
+  header { flex-wrap: wrap; top: 2%; padding-bottom: 8px }
+  .forms { font-size: 0; margin-left: 0 }
+  select { padding: 5px; font-size: 13px }
+  b { font-size: 20px }
+  b svg, #settings svg { display: none }
+  #settings { padding: 6px }
+  #fps { font-size: 11px; min-width: 40px }
+  footer { bottom: 1.5%; padding-top: 8px }
+}
+.forms { margin-right: 0 }
+.mass { margin-left: 14px; margin-right: auto; font-size: 14px }
+@media(max-width:1050px){.forms,.mass { font-size:0; margin-left:4px } #info{display:none}}
+@media(max-width:520px){header b{font-size:0}header b svg{display:inline;width:26px;margin:0}.device{gap:3px}select{margin-left:0}.mass,.forms{margin:0}}

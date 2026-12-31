@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
+import { bandIndex } from './clay.js'
+
 const tau = 2 * Math.PI
 
 // The lathe topology is constant, so only update vertex buffers while throwing.
@@ -28,10 +30,12 @@ function clayMesh(section) {
     return [Math.sin(a), Math.cos(a), Math.sin(3*a), Math.cos(5*a)]
   })
 
-  function update(section) {
+  const tint = new T.Color()
+  function update(section, paint = [], body = '#b96140') {
     let inside = false
     for (let j = 0; j < count; j++) {
       const [r, y] = section[j]
+      tint.set(paint[bandIndex(j)] ?? body)
       const [r0, y0] = section[Math.max(0, j-1)]
       const [r1, y1] = section[Math.min(count-1, j+1)]
       const angle = Math.atan2(r0-r1, y1-y0)
@@ -48,7 +52,7 @@ function clayMesh(section) {
         position.setXYZ(k, sin * radius, y + wobble * r * .65, cos * radius)
         normal.setXYZ(k, sin * Math.cos(tilt), Math.sin(tilt), cos * Math.cos(tilt))
         const intensity = shade * (1 + .019 * ridges)
-        color.setXYZ(k, intensity, intensity, intensity)
+        color.setXYZ(k, intensity*tint.r, intensity*tint.g, intensity*tint.b)
       }
     }
     position.needsUpdate = normal.needsUpdate = color.needsUpdate = true
@@ -131,13 +135,16 @@ function makeWheel(scene) {
     ctx.fillStyle = g
     ctx.fillRect(0,0,size,size)
   })
+  let contactShadow
   for (const [size, y] of [[5.1, -.58], [2.65, .006]]) {
     const shadow = new T.Mesh(new T.PlaneGeometry(size,size),
       new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }))
     shadow.position.y = y
     shadow.rotation.x = -Math.PI / 2
     scene.add(shadow)
+    if (y > 0) contactShadow = shadow
   }
+  group.userData.contactShadow = contactShadow
   return group
 }
 
@@ -168,44 +175,57 @@ export function studio(clay) {
     new T.MeshBasicMaterial({ color: '#ffda8f' }))
   guide.rotation.x = -Math.PI/2
   const tips = [-1,1].map(() => new T.Mesh(new T.SphereGeometry(.025,16,12), guide.material))
-  scene.add(pot.mesh, guide, ...tips)
+  const insideGuide = guide.clone()
+  scene.add(pot.mesh, guide, insideGuide, ...tips)
   if (new URLSearchParams(location.search).has('studio')) {
     new GLTFLoader().load('/studio.glb', gltf => scene.add(gltf.scene))
   }
   const ray = new T.Raycaster()
-  let section = clay.section
+  let section, body, bands
+  let elevation = 35
   let height = clay.height
   return {
     canvas,
     animate: fn => renderer.setAnimationLoop(fn),
-    color: value => pot.mesh.material.color.set(value),
+    color: value => { body = value; section = null },
     hit(x, y) {
       ray.setFromCamera(new T.Vector2(2*x/innerWidth-1, 1-2*y/innerHeight), camera)
-      return ray.intersectObject(pot.mesh)[0]?.point
+      return ray.intersectObject(pot.mesh)[0]?.point.divideScalar(pot.mesh.scale.x)
     },
-    draw(clay, dt, pressure) {
-      if (clay.section !== section) {
+    draw(clay, dt, pressure, angleDegrees = 35, moisture = .6) {
+      if (clay.section !== section || clay.paint.some((color, i) => color !== bands[i])) {
+        bands = clay.paint.slice()
         section = clay.section
-        pot.update(section)
+        pot.update(section, bands, body)
       }
-      height = T.MathUtils.damp(height, clay.height, 9, dt)
+      const scale = clay.scale
+      pot.mesh.scale.setScalar(scale)
+      wheel.userData.contactShadow.scale.setScalar(scale)
+      height = T.MathUtils.damp(height, clay.height * scale, 9, dt)
+      pot.mesh.material.roughness = .61 - .3 * moisture
       const t = T.MathUtils.clamp((height - 1) / 1.8, 0, 1)
-      const angle = (.17 - .078 * t) * Math.PI
-      const distance = (8.3 + 2.6*t) * Math.max(1, 1.68 / camera.aspect)
-      const target = .56 * height - .58
+      elevation = T.MathUtils.damp(elevation, angleDegrees, 10, dt)
+      const angle = T.MathUtils.degToRad(elevation)
+      const distance = (8.6 + 2.65*t + Math.max(0, Math.sin(angle)-.55)*2.6) * Math.max(1, 1.68 / camera.aspect)
+      const target = .56 * Math.max(height, 1) - .58
       camera.position.set(0, target + Math.sin(angle)*distance, Math.cos(angle)*distance)
       camera.lookAt(0, target, 0)
-      const {r, y} = clay.contact
+      const {r, y, gauge} = clay.contact
       const opening = clay.open < 1
-      const ring = opening ? r : r * 1.014
-      guide.position.y = opening ? y + .009 : y
+      const ring = scale * (opening ? r : r * 1.014)
+      guide.position.y = scale * (opening ? y + .009 : y)
       guide.scale.set(ring, ring, 1)
+      insideGuide.visible = !opening && (clay.form === 'Bowl' || clay.form === 'Plate' || elevation > 45)
+      const inner = (r - gauge) * scale * .985
+      insideGuide.position.y = (y + .009) * scale
+      insideGuide.scale.set(inner, inner, 1)
       guide.material.color.set(pressure ? '#fff5d6' : '#ffcf78')
       tips[0].position.set(-ring,guide.position.y,0)
       tips[1].position.set(ring,guide.position.y,0)
       wheel.rotation.y += dt * 1.8
       pot.mesh.rotation.y = wheel.rotation.y
       renderer.render(scene,camera)
+      return wheel.rotation.y
     }
   }
 }

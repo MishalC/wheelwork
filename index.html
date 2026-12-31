@@ -10,7 +10,9 @@
 <body>
   <header>
     <b><svg width="38" height="38" viewBox="0 0 40 40" fill="#aa502e" aria-hidden="true"><path d="M10 4h20l-3 6H13zM12 12h16Q44 21 28 34H12Q-4 21 12 12"/><path stroke="#f5e9d7" fill="none" d="M3 18q17 7 34 0M3 23q17 7 34 0"/></svg>Wheelwork</b>
-    <div class="device"><span id="info">Mouse &amp; keyboard</span>
+    <label class="forms">Start with <select id="form" aria-label="Starting shape"></select></label>
+    <label class="mass">Clay <select id="mass" aria-label="Clay weight"></select></label>
+    <div class="device"><span id="fps" aria-label="Frames per second">– FPS</span><span id="info">Mouse &amp; keyboard</span>
       <button id="settings">
         <svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10q3 0 4 6l1 6q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-6q1-6 4-6Z"/><path d="M6 10h4M8 8v4M15 11h.2M18 9h.2"/></svg>
         Controls
@@ -22,11 +24,15 @@
       <small id="stage">Throwing · 01 / 03</small>
       <h1 id="title">Open the center</h1>
       <p id="hint"></p>
+      <div id="tools" role="group" aria-label="Tool">
+        <button>Hands</button><button>Rib</button><button>Brush</button>
+      </div>
       <div class="palette">
-        <small>Clay body</small>
+        <small id="paletteLabel">Clay body</small>
         <div id="colors"></div>
         <span id="material">Terracotta</span>
       </div>
+      <button id="wet"><svg width="17" height="20" viewBox="0 0 18 22" fill="currentColor" aria-hidden="true"><path d="M9 1C7 6 2 9 2 14a7 7 0 0 0 14 0C16 9 11 6 9 1Z"/></svg>Wet hands <span id="water"></span></button>
     </aside>
     <section>
       <small>Pot height</small>
@@ -36,14 +42,17 @@
       <small>Pressure</small>
       <div class="force"><span id="leftLabel">A</span><div><i id="left"></i></div></div>
       <div class="force"><span id="rightLabel">D</span><div><i id="right"></i></div></div>
+      <label class="camera"><small>Camera</small> <output id="degrees">35°</output>
+        <input type="range" aria-label="Camera elevation" id="camera" min="10" max="70" value="35">
+      </label>
     </section>
   </main>
   <footer>
     <div class="bindings">
       <span><kbd id="moveKey">W S</kbd> Move</span>
-      <span><kbd id="innerKey">A</kbd> Narrow</span>
+      <span><kbd id="innerKey">A</kbd> <span id="innerAction">Narrow</span></span>
       <span><kbd id="outerKey">D</kbd> <span id="outerAction">Open</span></span>
-      <span><kbd id="pullKey">A + D + W</kbd> Pull up</span>
+      <span id="pullBinding"><kbd id="pullKey">A + D + W</kbd> Pull up</span>
     </div>
     <div class="history">
       <button id="undo" disabled>Undo <span id="undoKey">Z</span></button>
@@ -55,6 +64,12 @@
     <small>Wheelwork</small>
     <h2>Throwing controls</h2>
     <p>Connect a DualSense and press a button in this window.</p>
+    <small>Controller feedback</small>
+    <div id="mix">
+      <label>Wheel <input type="range" id="wheelMix" min="0" max="100" value="35"><output id="wheelLevel">35%</output></label>
+      <label>Clay <input type="range" id="clayMix" min="0" max="100" value="70"><output id="clayLevel">70%</output></label>
+      <button id="testRumble">Test rumble</button><span id="rumbleStatus" role="status"></span>
+    </div>
     <table>
       <thead><tr><th>Action</th><th>DualSense</th><th>Keyboard</th></tr></thead>
       <tbody>
@@ -62,15 +77,20 @@
         <tr><td>Move hands</td><td>Left stick ↕</td><td>W / S</td></tr>
         <tr><td>Pull the wall up</td><td>L2 + R2 + stick ↑</td><td>A + D + W</td></tr>
         <tr><td>Narrow / widen</td><td>L2 / R2</td><td>A / D</td></tr>
+        <tr><td>Next tool / wet hands</td><td>R1 / L1</td><td>T / Space</td></tr>
+        <tr><td>Color / starting shape</td><td>D-pad ↔ / ↕</td><td>Swatches / menu</td></tr>
+        <tr><td>Lighter / heavier</td><td>L3 / R3</td><td>Clay menu</td></tr>
+        <tr><td>Camera angle</td><td>Right stick ↕</td><td>↑ / ↓</td></tr>
         <tr><td>Undo / reset</td><td>□ / △</td><td>Z / R</td></tr>
       </tbody>
     </table>
     <p>Release the triggers and move back down for another pass. With a mouse, hold on the lump to open it, then drag up to pull or sideways to shape.</p>
-    <small>Controller feedback</small>
-    <p>Rumble depends on browser support. Experimental trigger resistance requires a wired standard DualSense in Chrome or Edge.</p>
+    <small>Adaptive triggers</small>
+    <p>Experimental trigger resistance requires a wired standard DualSense in Chrome or Edge.</p>
     <button id="usb">Toggle USB resistance</button>
     <span id="status" role="status">Resistance off</span>
   </dialog>
+  <div id="update" hidden role="status"></div>
   <script type="module" src="/main.js"></script>
 </body>
 </html>
