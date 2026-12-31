@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test"
+    "test": "node --test",
+    "standalone": "vite build && node standalone.js"
   },
   "keywords": [],
   "author": "",

@@ -4,6 +4,10 @@ A Three.js pottery wheel for laptops. Start with a centered lump, open it and dr
 
 ## Run on Windows 11 or macOS
 
+If you have the standalone build, open `Wheelwork.html` directly in Chrome or Edge. No server, sign-in or installation is needed. Click the game and press a controller button. Use the development version below if the browser restricts USB permissions for local files.
+
+### Build from source
+
 Install Node.js 22.12 or newer. In the project folder run `npm ci` and then `npm run dev`. Open the localhost URL printed by Vite in Chrome or Edge. Click in the game and press a button on your controller. The footer switches to gamepad bindings when the browser detects a standard gamepad.
 
 ## Throw a pot
@@ -29,6 +33,6 @@ Analog pressure works through the standard Gamepad API. Rumble depends on browse
 
 One scene unit represents 10 cm. During opening, a volume-corrected profile rolls the center down to a protected floor. During pulling, the wall is modeled as 64 bands of clay with fixed shares of the available material. As the two fingers rise, pinching reduces local cross-sectional area. Signed frustum volumes set band heights, including compensation for the rounded lip. Unequal pressure shifts the radius. The model assumes rotational symmetry, a fixed wheel speed and plastic deformation with limits on stretch and bore. It does not simulate free-form folds, tearing or gravity-driven collapse. Surface grain and small irregularities are visual.
 
-Run `npm test` for model and input tests, or `npm run build` for a production build.
+Run `npm run standalone` to create the self-contained `dist/Wheelwork.html` with the standard studio. Run `npm test` for model and input tests, or `npm run build` for a production build.
 
 Optional Blender environment: export the surroundings as `public/studio.glb` (Blender Z up, wheel center at origin, wheel radius 1.78 units). Load `/?studio`. The clay is generated at runtime.
