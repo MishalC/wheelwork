@@ -7,7 +7,7 @@ export function pack(clay) {
   const {form,mass,marks=Array(65).fill(null),underside=Array(footSteps+1).fill(null),foot=Array(footSteps+1).fill(0),open,eccentricity=open===0 ? initialOffset : 0,hand,mean,strain,paint,water=.4,lean=Array(65).fill(0),
     innerPaint=paint.slice(),outerPattern=Array(65).fill('Band'),innerPattern=Array(65).fill('Band'),
     innerCut=Array(65).fill(0),outerCut=Array(65).fill(0),failure=''} = clay
-  return {form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
+  return {...(clay.fixedSection ? {fixedSection:clay.fixedSection} : {}),form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
 }
 
 export function restore(data) {
@@ -37,7 +37,15 @@ export function restore(data) {
       ink(x[0]) && ink(x[1]) && valid(x[2],0,1) && valid(x[3],0,1) && valid(x[4],-.12,.12))) ||
       !grid(state.underside,footSteps+1,x=>valid(x,0,floorHeight-.002))) throw Error('Invalid tool marks')
   Object.assign(clay, state)
-  clay.rebuild()
+  if (state.fixedSection) {
+    const section=state.fixedSection
+    if (!Array.isArray(section) || section.length!==clay.section.length ||
+        !section.every(p=>Array.isArray(p) && p.length===2 && valid(p[0],0,5) && valid(p[1],0,50)))
+      throw Error('Invalid cut profile')
+    clay.section=section
+    clay.height=Math.max(...section.map(p=>p[1]))
+    clay.checkCuts()
+  } else clay.rebuild()
   return clay
 }
 

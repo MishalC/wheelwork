@@ -1,3 +1,4 @@
+import { splitBody, slab } from './split.js'
 import { Trim } from './trim.js'
 import { Clay } from './clay.js'
 import { analog } from './controller.js'
@@ -8,7 +9,15 @@ import { exportPot, glazes } from './studio.js'
 export class Wire {
   phase = 0
   locked = false
-  get height() { return .066 + .056*Math.cos(this.phase) }
+  split=false
+  level=.5
+  get height() {
+    if (this.split) {
+      const c=this.original
+      const low=c.section[6][1], high=c.section[70][1]
+      return low+(high-low)*(.10+.80*this.level)
+    }
+    return .066 + .056*Math.cos(this.phase) }
 
   lock(rpm) {
     if (!rpm) this.locked = true
@@ -28,6 +37,7 @@ export class Wire {
   advance(dt, rpm, input, pull) {
     if (rpm > 0) return
     if (!this.locked) {
+      if (this.split) return
       this.phase = (this.phase + dt*2.6) % (2*Math.PI)
       return
     }
@@ -80,10 +90,27 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     game.wheel.set(0)
     wire = new Wire()
     wire.original = game.clay
+    ui.potHeight.textContent='Pot height · '+(game.clay.actualHeight*game.clay.scale*10).toFixed(1)+' cm'
+    updateMode()
     ui.lockHeight.hidden = false
     ui.pullWire.hidden = ui.cutProgress.hidden = true
     setMode(true)
   }
+  function updateMode() {
+    ui.cutTitle.textContent=wire.split ? 'Split the body' : 'Cut the foot'
+    ui.cutMode.firstChild.textContent=wire.split ? 'Cut foot instead ' : 'Split body '
+    ui.cutMode.hidden=wire.locked
+    ui.splitControls.hidden=!wire.split
+    ui.splitLevel.disabled=wire.locked
+    ui.splitLevel.value=Math.round(wire.level*100)
+    ui.footGauge.hidden=wire.split
+  }
+  ui.cutMode.onclick=()=>{
+    if (!wire || wire.locked) return
+    wire.split=!wire.split
+    updateMode()
+  }
+  ui.splitLevel.oninput=()=>{ if (!wire.locked) wire.level=ui.splitLevel.valueAsNumber/100 }
   ui.lockHeight.onclick = () => wire.lock(game.wheel.rpm)
   ui.finish.onclick = begin
   ui.cancelCut.onclick = cancel
@@ -102,6 +129,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     document.body.classList.toggle('trimming',active)
   }
   ui.flipPot.onclick = () => {
+    if (wire.split) return
     wire.trimmed = true
     game.clay = new Clay(game.clay)
     wire.trim = new Trim(game.clay)
@@ -181,12 +209,25 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
 
 
   function showSave() {
-    ui.preview.src = thumbnail(view.canvas)
+    ui.saveTitle.textContent=wire.split ? 'Save both pieces' : 'Save your piece'
+    ui.saveAction.textContent=wire.split ? 'Save both' : 'Save to shelf'
+    ui.upperPreview.hidden=!wire.split
+    ui.flipPot.hidden=wire.split
+    ui.flipPot.disabled=wire.split
+    if (wire.split) {
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=256
+      wire.pair.forEach((piece,i)=>{
+        view.previewGlaze(piece,colors[getBody()],null,32,canvas)
+        ;[ui.preview,ui.upperPreview][i].src=thumbnail(canvas)
+      })
+    } else ui.preview.src = thumbnail(view.canvas)
     if (!wire.trimmed) ui.pieceName.value = (game.clay.form === 'Lump' ? 'Pot' : game.clay.form) + ' · ' + getBody()
-    ui.dimensions.textContent = dimensions(game.clay)
+    ui.dimensions.textContent = wire.split ?
+      'Lower · '+dimensions(wire.pair[0])+' / Upper · '+dimensions(wire.pair[1])+' including a new clay base. Glaze or export each separately.' : dimensions(game.clay)
     ui.saveError.textContent = ''
     ui.saveDialog.showModal()
-    if (touch.enabled) ui.flipPot.focus()
+    if (touch.enabled) (wire.split ? ui.saveAction.parentElement : ui.flipPot).focus()
     else ui.pieceName.select()
   }
 
@@ -474,7 +515,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
             actions.append(btn)
           }
           button(item.finish ? 'Inspect' : 'Glaze & fire', () => kiln(item, clay))
-          if (!item.finish) button('Open copy', () => {
+          if (!item.finish && !clay.fixedSection) button('Open copy', () => {
             openCopy(restore(item.clay), item.body)
             ui.gallery.close()
           })
@@ -510,11 +551,20 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
       ui.saveError.textContent = 'Enter a name for this piece.'
       return
     }
+    const id=prefix+Date.now()
+    const written=[]
     try {
-      localStorage.setItem(prefix + Date.now(), JSON.stringify({
-        name, body:getBody(), image:ui.preview.src, clay:pack(game.clay)
-      }))
+      const pieces=wire.pair ?? [game.clay]
+      pieces.forEach((piece,i)=>{
+        const key=id+(wire.split ? '-'+i : '')
+        const title=wire.split ? name+(i ? ' · Upper' : ' · Lower') : name
+        localStorage.setItem(key,JSON.stringify({
+          name:title,body:getBody(),image:i ? ui.upperPreview.src : ui.preview.src,clay:pack(piece)
+        }))
+        written.push(key)
+      })
     } catch {
+      for (const key of written) localStorage.removeItem(key)
       ui.saveError.textContent = 'Unable to save. Check available space and browser storage permissions.'
       return
     }
@@ -537,9 +587,26 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     advance(dt, input, keys, pad) {
       game.wheel.advance(dt,game.clay.mass)
       if (wire.trim) return trimming(dt,input,keys,pad)
+      if (wire.split && !wire.locked) {
+        const move=analog(-(pad?.axes[1] ?? 0),.15) || Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'))
+        if (move) {
+          wire.level=Math.max(0,Math.min(1,wire.level+dt*move*.46))
+          ui.splitLevel.value=Math.round(wire.level*100)
+        }
+      }
       const before = wire.progress
       wire.advance(dt,game.wheel.rpm,input,pulling || keys.has('KeyS'))
-      if (before<1 && wire.progress===1) game.clay = wire.slice(game.clay)
+      if (before<1 && wire.progress===1) {
+        if (wire.split) wire.pair=splitBody(game.clay,wire.height)
+        else game.clay = wire.slice(game.clay)
+      }
+      ui.cutMode.hidden=wire.locked
+      ui.splitLevel.disabled=wire.locked
+      if (wire.split) {
+        const cm=y=>(y*game.clay.scale*10).toFixed(1)+' cm'
+        const sizes='Lower · '+cm(wire.height-game.clay.bottom)+'\nUpper · '+cm(game.clay.height-wire.height+slab)+'\nIncludes '+cm(slab)+' new base'
+        if (ui.splitSizes.textContent!==sizes) ui.splitSizes.textContent=sizes
+      }
       ui.lockHeight.disabled = !!game.wheel.rpm
       ui.lockHeight.hidden = wire.locked
       ui.pullWire.hidden = ui.cutProgress.hidden = !wire.locked
@@ -548,10 +615,11 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
       ui.wireReading.textContent = (wire.locked ? 'Locked · ' : 'Cut height · ')+reading
       ui.cutProgress.value = wire.progress
       const message = game.wheel.rpm ? 'Waiting for the wheel to stop…' :
+        wire.split && !wire.locked ? (pad ? 'Left stick ↕ to set height. Press × to lock.' : 'Slide to choose the cut, then lock height.') :
         touch.enabled ? (wire.locked ? 'Drag down on the wheel to pull the wire through.' : 'Tap Lock height in the green zone to leave more clay for trimming.') :
         !wire.locked ? 'Press '+(pad ? '×' : 'Space')+' in the green zone. A high cut leaves less clay for trimming.' :
         pad ? 'Hold L2 and R2 to tension the wire. Pull the left stick down toward you.' :
-        'Hold S or the button below to draw the wire under the foot.'
+        'Hold S or the button below to pull the wire.'
       if (ui.cutHint.textContent !== message) ui.cutHint.textContent = message
     },
     afterRender() {

@@ -104,7 +104,8 @@ addEventListener('keydown', e => {
   if (finish.wire) {
     if (e.code === 'Escape' || e.code === 'KeyF') finish.cancel()
     if (e.code === 'Space') { e.preventDefault(); ui.lockHeight.click() }
-    if (e.code === 'KeyS') keys.add(e.code)
+    if (e.code==='KeyB') ui.cutMode.click()
+    if (['KeyS','ArrowUp','ArrowDown'].includes(e.code)) keys.add(e.code)
     return
   }
   if (e.code === 'KeyF') { keys.clear(); finish.begin() }
@@ -513,6 +514,8 @@ function shortcuts(pad, dt, paused) {
     if (tapped(2)) ui.undoTrim.click()
     else if (tapped(0)) ui.endTrim.click()
     else if (tapped(1)) ui.discardTrim.click()
+  } else if (!paused && finish.wire && tapped(2)) {
+    ui.cutMode.click()
   } else if (!paused && finish.wire && tapped(0)) {
     ui.lockHeight.click()
   } else if (!paused && tapped(1)) {

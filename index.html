@@ -94,9 +94,15 @@
   </footer>
   <aside id="cutPanel" hidden>
     <small>Finishing</small>
-    <h1>Cut the foot</h1>
+    <h1 id="cutTitle">Cut the foot</h1>
+    <div id="potHeight"></div>
+    <button id="cutMode">Split body <span class="padKey">□ / B</span></button>
+    <label id="splitControls" hidden>Cut position
+      <input id="splitLevel" type="range" min="0" max="100" value="50">
+      <output id="splitSizes"></output>
+    </label>
     <p id="cutHint"></p>
-    <div class="wireGauge"><div><i id="heightMark"></i></div><span id="wireReading"></span></div>
+    <div class="wireGauge" id="footGauge"><div><i id="heightMark"></i></div><span id="wireReading"></span></div>
     <button id="lockHeight" class="primary">Lock height <span class="padKey">×</span></button>
     <progress id="cutProgress" max="1" value="0" aria-label="Wire progress"></progress>
     <button id="pullWire" class="primary">Hold to pull</button>
@@ -181,6 +187,7 @@
         <tr><td>Move loop / cut</td><td>Left stick ↔ / R2</td><td>← → / D</td></tr>
         <tr><td>Undo / finish trim</td><td>□ / ×</td><td>Z / F</td></tr>
         <tr><td>Cut &amp; save</td><td>Circle</td><td>F</td></tr>
+        <tr><td>Split body / adjust height</td><td>□ then left stick ↕</td><td>B then ↑ / ↓</td></tr>
         <tr><td>Lock wire height</td><td>×</td><td>Space</td></tr>
         <tr><td>Stop / spin during trim</td><td>R3</td><td>X</td></tr>
         <tr><td>Freehand tools</td><td>Left stick</td><td>Q/E + W/S or drag</td></tr>
@@ -196,13 +203,13 @@
   </dialog>
   <dialog id="saveDialog">
     <small>Off the wheel</small>
-    <h2>Save your piece</h2>
+    <h2 id="saveTitle">Save your piece</h2>
     <form id="savePiece">
-      <img id="preview" alt="Finished piece">
+      <div id="pairPreview"><img id="preview" alt="Finished piece"><img id="upperPreview" hidden alt="Upper piece with new base"></div>
       <label>Piece name <input id="pieceName" maxlength="50" required autocomplete="off"></label>
       <p id="dimensions"></p>
       <p id="saveError" role="alert"></p>
-      <div class="actions"><button type="button" id="back">Back</button><button type="button" id="flipPot">Flip &amp; trim <span class="padKey">△</span></button><button type="submit" class="primary">Save to shelf <span id="saveKey"></span></button></div>
+      <div class="actions"><button type="button" id="back">Back</button><button type="button" id="flipPot">Flip &amp; trim <span class="padKey">△</span></button><button type="submit" class="primary"><span id="saveAction">Save to shelf</span> <span id="saveKey"></span></button></div>
     </form>
   </dialog>
   <dialog id="gallery">

@@ -359,6 +359,7 @@ export function studio(clay) {
   const ray = new T.Raycaster()
   let section, body, bands, foot, profile, marks
   let elevation = 35
+  let halves
   let height = clay.height
   return {
     canvas,
@@ -504,9 +505,31 @@ export function studio(clay) {
       tips[1].scale.setScalar(1+.65*input.right)
       wheel.rotation.y = rotation
       pot.mesh.rotation.set(turn*Math.PI, rotation, 0, 'YXZ')
+      if (!cut?.pair && halves) {
+        for (const part of halves) {
+          scene.remove(part.mesh)
+          part.dispose()
+        }
+        halves=null
+      }
+      pot.mesh.visible=!cut?.pair
+      if (cut?.pair) {
+        halves ??= cut.pair.map(piece=>{
+          const part=clayMesh(piece)
+          part.update(piece.profile,piece,body)
+          part.mesh.scale.setScalar(scale)
+          part.mesh.rotation.y=rotation
+          scene.add(part.mesh)
+          return part
+        })
+        halves[0].mesh.position.y=-clay.bottom*scale
+        halves[1].mesh.position.y=(cut.height-clay.bottom-.16+.46*cut.lift)*scale
+      }
       wire.visible = !!cut && cut.progress < 1
       if (cut) {
-        wire.position.set(0, cut.height*scale, (cut.progress * 2 - 1) * (scale + .16))
+        const reach=cut.split ? Math.max(1.05,...clay.section.map(([r])=>r+.24))*scale : scale+.16
+        wire.scale.x=Math.max(1,reach/1.5)
+        wire.position.set(0,(cut.height-clay.bottom)*scale,(cut.progress*2-1)*reach)
         insideGuide.visible = false
       }
       guide.visible = tips[0].visible = tips[1].visible = !cut && !clay.failure
@@ -526,6 +549,17 @@ export function studio(clay) {
         ring.material.color.setHex(hand?.thin ? 0xef4528 : i ? 0xffca57 : 0x438ac4)
         ring.material.opacity=.48+.52*(i ? input.right : input.left)
       })
+      if (cut?.split && !cut.pair) {
+        const i=clay.section.findIndex((p,j)=>j>6 && p[1]>=cut.height)
+        const [r,y]=clay.section[i-1], [s,z]=clay.section[i]
+        const f=(cut.height-y)/(z-y)
+        const radius=(r+(s-r)*f+.012)*scale
+        const shift=clay.ringOffset(i-6)*scale
+        guide.visible=true
+        guide.scale.set(radius,radius,1.8)
+        guide.position.set(shift*Math.cos(rotation),wire.position.y,-shift*Math.sin(rotation))
+        guide.material.color.set(cut.locked ? '#8dffb3' : '#fff2ac')
+      }
       cutter.visible = !!trim?.ready
       if (trim) {
         // Lift above the wheel while rotating about the vessel midpoint.

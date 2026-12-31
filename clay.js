@@ -254,9 +254,9 @@ export class Clay {
   // Subdivide the flat underside, then blend the last cut into the heel.
   // Keep the original wall profile indexed independently of the foot.
   get profile() {
-    const profile = this.foot.map((depth,i)=>[footRadius*i/footSteps,depth])
+    const profile = this.foot.map((depth,i)=>[this.section[1][0]*i/footSteps,depth])
     for (let j=2;j<start;j++) {
-      const [r,y] = base[j]
+      const [r,y] = this.section[j]
       profile.push([r,y+this.foot[footSteps]*(1-y/FLOOR)])
     }
     return profile.concat(this.section.slice(start))

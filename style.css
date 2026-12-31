@@ -522,3 +522,16 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
   .tablet .camera { bottom:calc(var(--bottom) + 110px) }
   .tablet .speed { bottom:calc(var(--bottom) + 181px) }
 }
+
+/* Wire station */
+#potHeight { font: 21px Georgia,serif; font-variant-numeric:tabular-nums }
+#cutPanel { max-height:calc(100dvh - 126px); overflow:auto; padding:3px }
+#cutPanel #cutHint { line-height:1.4; margin:10px 0 }
+#cutPanel .wireGauge { margin:8px 0 }
+#cutPanel .wireGauge div { height:clamp(65px,13vh,136px) }
+#splitControls:not([hidden]), #splitLevel, #splitSizes { display:block }
+#splitLevel { width:100%; accent-color:#914321; touch-action:none }
+#splitSizes { white-space:pre-line; line-height:1.6; font-variant-numeric:tabular-nums }
+#pairPreview { display:flex; gap:6px }
+#pairPreview img { min-width:0; flex:1; width:0; height:clamp(120px,25vh,200px); object-fit:contain; background:#f5ead9; border-radius:14px }
+#flipPot[hidden] { display:none }
