@@ -703,3 +703,38 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
   border-radius:10px
 }
 .detailZoom header,.detailZoom footer {border-color:transparent}
+#homeButton { cursor:pointer }
+#startStudio,#coilBench { color:#4c2b20; text-align:center; max-height:94dvh; overflow:auto; padding:clamp(16px,3vw,36px) }
+#startStudio::backdrop,#coilBench::backdrop { background:radial-gradient(ellipse at 50% 20%,#f5e8d4,#d7b897) }
+#startStudio {width:min(680px,94vw);background:#fff9ee;box-shadow:0 22px 75px #71391928}
+#studioTitle {font:italic bold clamp(48px,7vw,74px)/1 Georgia;margin:10px 0}
+.stations {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:24px 0}
+.stations button {display:flex;flex-direction:column;background:#f6e6ce;padding:12px 10px 24px;border-radius:18px;color:inherit}
+.stations button:last-child {background:#dfe8df}
+.stations svg {width:100%;max-height:24vh}
+.stations strong {font:clamp(18px,2.3vw,26px) Georgia}
+.stations span,.studioHelp {font-size:12px;color:#725544}
+.stations button:focus,#coilBench button:focus-visible {outline:3px solid #a34929;outline-offset:3px}
+#coilBench {width:min(920px,96vw)}
+.coilTop,.coilRow {display:flex;gap:9px;align-items:center;justify-content:center;flex-wrap:wrap}
+.coilTop {justify-content:space-between;border-bottom:1px solid #67381628;padding-bottom:14px}
+.coilBody {display:grid;grid-template-columns:1.45fr 1fr;align-items:center;gap:16px;text-align:left;margin:20px 0}
+#coilCanvas {width:100%;background:radial-gradient(#fcf0de,#ead1af);border-radius:18px}
+#coilRead {text-align:center;margin:6px 0}
+#coilSteps {display:flex;gap:5px;justify-content:space-between;font-size:12px}
+#coilSteps span {border-bottom:3px solid #ddcbb4;padding:4px 0;color:#887262}
+#coilSteps .active {border-color:#aa502e;color:#83371a;font-weight:bold}
+#coilSteps .done {border-color:#427467}
+#coilMeter {width:100%;accent-color:#427467}
+#coilProgress {margin:3px 0 9px}
+#coilWork {width:100%;justify-content:center;margin-bottom:10px}
+#coilBench button {touch-action:none;user-select:none;min-height:42px}
+#coilBench button:active {background:#784024;color:white}
+#coilStatus {color:#256051;font-weight:600}
+@media(max-width:660px){
+  .coilBody {grid-template-columns:1fr;gap:3px;margin:8px 0}
+  #coilCanvas {max-height:27vh;width:auto;max-width:100%;margin:auto}
+  #coilBench button {font-size:12px;padding:7px}
+  #coilBench h2,#coilHint {margin:5px 0}
+  .coilTop small {display:none}
+}

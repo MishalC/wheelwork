@@ -23,7 +23,8 @@ function thermalModel(clay, recipe) {
     const cut = (clay.innerCut[i]+clay.outerCut[i]+clay.maxCuts[i])*100*clay.scale
     const coats = coatsAt(recipe,(y-bottom)/(clay.height-bottom))
     const part=joints.find(j=>j.i===i)?.p
-    return {part,mm, cut, y, coats, temp:20, water:clay.water+.025*coats}
+    const coil=clay.coils?.find(j=>j.band===i)
+    return {coil,part,mm, cut, y, coats, temp:20, water:clay.water+.025*coats}
   })
   let peak = {stress:0}
   return function sample(label,kiln) {
@@ -45,9 +46,10 @@ function thermalModel(clay, recipe) {
       const strain = .35*clay.lean[i] + .09*Math.max(0,clay.strain[i])
       const seam=clay.seam?.band===i ? (1-clay.seam.strength)*1.12 : 0
       const socket=b.part ? (1-b.part.strength)*1.25+.04*b.part.reach : 0
-      const stress = socket + seam + (thermal+steam+contraction+strain)*(1+.78*notch) + .29*notch + Math.max(0,6-b.mm)*.085
+      const weakness=b.coil ? (1-b.coil.strength)*1.15 : 0
+      const stress = weakness + socket + seam + (thermal+steam+contraction+strain)*(1+.78*notch) + .29*notch + Math.max(0,6-b.mm)*.085
       if (stress <= peak.stress) continue
-      const cause = socket>.25 ? 'Weak '+b.part.kind.toLowerCase()+' joint' : seam>.25 ? 'Weak join' : notch>.36 ? 'Deep carving' : steam>thermal ? 'Trapped moisture' :
+      const cause = weakness>.25 ? 'Weak coil seam' : socket>.25 ? 'Weak '+b.part.kind.toLowerCase()+' joint' : seam>.25 ? 'Weak join' : notch>.36 ? 'Deep carving' : steam>thermal ? 'Trapped moisture' :
         uneven>6 ? 'Uneven wall thickness' : 'Thermal shock'
       peak = {stress,band:i,phase:label,cause,mm:b.mm,at:b.y*clay.scale*10}
     }

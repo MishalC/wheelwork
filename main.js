@@ -1,3 +1,4 @@
+import { studioMenu } from './coil-ui.js'
 import { detailMode, detailInput } from './detail.js'
 import { workbench } from './recovery.js'
 import { workshopAudio } from './sound.js'
@@ -130,6 +131,7 @@ ui.settings.onclick = () => {
   dialog.showModal()
 }
 addEventListener('keydown', e => {
+  if (ui.startStudio.open || ui.coilBench.open) return
   if (ui.pouring.open && ['KeyQ','KeyE'].includes(e.code)) {
     keys.add(e.code)
     return
@@ -155,6 +157,7 @@ addEventListener('keydown', e => {
     if (['KeyS','ArrowUp','ArrowDown'].includes(e.code)) keys.add(e.code)
     return
   }
+  if(e.code==='KeyH') return studios.menu()
   if (e.code === 'KeyM' || e.code==='KeyF' && game.clay.failure) openMethods()
   else if (e.code === 'KeyF') { keys.clear(); finish.begin() }
   else if (e.code === 'KeyB') openWater()
@@ -511,7 +514,7 @@ function showState(pad, input, contacts) {
     label(ui.title,'Center again')
     hint=stopped ? 'Start the wheel to center this piece.' : pad ? 'Match L2 and R2 until steady, then release.' : 'Hold the piece or press A + D evenly. Release when steady.'
   } else if (clay.fixedSection && !clay.failure && game.tool==='Hands') {
-    label(ui.stage,'Rework · '+(clay.pieceName || 'Split piece'))
+    label(ui.stage,clay.coils?'Coil building · Decoration':'Rework · '+(clay.pieceName || 'Split piece'))
     label(ui.title,'Shape the wall')
     if (game.waitForRelease) hint='Centered. Release both hands before shaping.'
     else if (!stopped && !danger && game.stress<.5 && !contacts?.left.thin && !contacts?.right.thin)
@@ -621,7 +624,9 @@ function shortcuts(pad, dt, paused) {
   const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
   const tapped = i => down[i] && !held[i]
   if (paused || !pad || finish.wire) dipButton=null
-  if(document.hasFocus() && ui.methods.open) methods(tapped)
+  if(document.hasFocus() && (ui.startStudio.open || ui.coilBench.open)) studios.shortcuts(tapped)
+  else if(!paused && !finish.wire && down[4] && tapped(9)) {dipButton=null;studios.menu()}
+  else if(document.hasFocus() && ui.methods.open) methods(tapped)
   else if (document.hasFocus() && ui.bowl.open) {
     if (tapped(1)) ui.bowl.close()
   } else if (document.hasFocus() && ui.book.open) {
@@ -791,6 +796,21 @@ for (const action of ['pointerdown','keydown','input']) {
   addEventListener(action, () => { lastInput = performance.now() })
 }
 
+const studios=studioMenu(ui,piece=>{
+  game.remember(game.clay)
+  if(game.clay.scraps) piece.scraps=game.clay.scraps
+  game.clay=piece
+  game.clearFailure()
+  game.grace=4
+  game.wheel.target=game.wheel.rpm=game.wheel.angle=0
+  chooseTool('Brush')
+  game.waitForRelease=true
+},()=>{keys.clear();drag=null;touch.clear();game.stop()})
+ui.homeButton.onkeydown=e=>{
+  if(e.key==='Enter' || e.key===' ') {e.preventDefault();e.stopPropagation();studios.menu()}
+}
+if(!saved && !game.clay.failure) studios.menu()
+
 view.animate(time => {
   const dt = Math.min(.10, (time - prev) / 1000)
   prev = time
@@ -802,7 +822,7 @@ view.animate(time => {
   const waterAction=focused && ui.bowl.open ? bowl.tick(dt,pad) : null
   const buttons = controls(pad, keys)
   buttons.across=Number(keys.has('KeyE'))-Number(keys.has('KeyQ')) || analog(pad?.axes[0] ?? 0,.15)
-  if(detailMode(game) && !finish.wire) {
+  if(!paused && detailMode(game) && !finish.wire) {
     buttons.lift/=zoom
     buttons.across/=zoom
     buttons.turn=manualTurn
@@ -816,6 +836,7 @@ view.animate(time => {
   }
   if (ui.kiln.open && keys.has('KeyD')) buttons.right = .55
   const kilnForce = document.hasFocus() && !document.hidden ?
+    ui.coilBench.open ? studios.tick(dt,buttons,analog(pad?.axes[2] ?? 0,.15)) :
     ui.lidWheel.open ? finish.lids.tick(dt,buttons,analog(-(pad?.axes[3] ?? 0),.15)) :
     ui.pouring.open ? finish.pour.tick(dt,buttons) : ui.bench.open ? finish.bench.tick(dt,buttons,pad) : ui.joining.open ? finish.joinControl(dt,buttons) : ui.kiln.open ? finish.control(dt,buttons) : 0 : 0
   const thumbs=touch.enabled && !paused && !finish.wire ? touch.input() : null
@@ -875,8 +896,8 @@ view.animate(time => {
   finish.afterRender()
   vibrate(pad, time, {
     contacts:feedbackHands,
-    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : localGauge() * game.clay.scale,
-    tool: ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
+    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.coilBench.open || ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : localGauge() * game.clay.scale,
+    tool: ui.coilBench.open || ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right
   })
 })

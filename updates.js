@@ -11,7 +11,7 @@ export function pack(clay) {
     innerCut=Array(65).fill(0),outerCut=Array(65).fill(0),failure=''} = clay
   const state={form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,
     innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
-  for(const key of ['ink','veins','damage','scraps','parts','mountOffset','fixedSection'])
+  for(const key of ['coils','ink','veins','damage','scraps','parts','mountOffset','fixedSection'])
     if(clay[key]) state[key]=clay[key]
   if(clay.lid) state.lid={...clay.lid}
   if(clay.seam) state.seam={...clay.seam}
@@ -55,6 +55,10 @@ export function restore(data) {
       ink(x[0]) && ink(x[1]) && valid(x[2],0,1) && valid(x[3],0,1) && valid(x[4],-.12,.12))) ||
       !grid(state.underside,footSteps+1,x=>valid(x,0,floorHeight-.002))) throw Error('Invalid tool marks')
   Object.assign(clay, state)
+  if (state.coils && (!state.fixedSection || !Array.isArray(state.coils) ||
+      !state.coils.length || state.coils.length>10 || !state.coils.every(j=>j &&
+        Number.isInteger(j.band) && valid(j.band,1,63) && valid(j.strength,0,1))))
+    throw Error('Invalid coil seams')
   if (state.fixedSection) {
     if (state.seam && (!Number.isInteger(state.seam.band) || !valid(state.seam.band,1,63) ||
         !valid(state.seam.strength,0,1))) throw Error('Invalid seam')

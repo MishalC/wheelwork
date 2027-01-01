@@ -5,7 +5,7 @@ import { tau } from './surface.js'
 // The cut rim is flat. The upper half retains the original rounded lip.
 // Recognize old shelf records too, even if the player renamed the halves.
 export function edge(c) {
-  if (!c.fixedSection || c.failure || c.seam) return null
+  if (c.coils || !c.fixedSection || c.failure || c.seam) return null
   return c.section[80][1]-c.section[70][1]<1e-6 ? 'Lower' : 'Upper'
 }
 

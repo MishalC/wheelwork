@@ -236,7 +236,7 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
       })
     } else ui.preview.src = thumbnail(view.canvas)
     if (!wire.trimmed) ui.pieceName.value = (game.clay.form === 'Lump' ? 'Pot' : game.clay.form) + ' · ' + getBody()
-    if (game.clay.fixedSection && !wire.trimmed) ui.pieceName.value=(game.clay.pieceName || 'Split piece').slice(0,39)+' · Reworked'
+    if (game.clay.fixedSection && !wire.trimmed) ui.pieceName.value=(game.clay.pieceName || (game.clay.coils?'Coil pot':'Split piece')).slice(0,39)+' · Reworked'
     ui.dimensions.textContent = wire.split ?
       'Lower · '+dimensions(wire.pair[0])+' / Upper · '+dimensions(wire.pair[1])+' including a new clay base. Glaze or export each separately.' : dimensions(game.clay)
     const offcuts=wire.split ? 0 : Math.max(0,wire.original.grams-game.clay.grams)

@@ -12,7 +12,7 @@
 </head>
 <body>
   <header>
-    <b><svg width="38" height="38" viewBox="0 0 40 40" fill="#aa502e" aria-hidden="true"><path d="M10 4h20l-3 6H13zM12 12h16Q44 21 28 34H12Q-4 21 12 12"/><path stroke="#f5e9d7" fill="none" d="M3 18q17 7 34 0M3 23q17 7 34 0"/></svg>Bhoomi</b>
+    <b id="homeButton" role="button" tabindex="0" title="Studio · H or L1 + Options"><svg width="38" height="38" viewBox="0 0 40 40" fill="#aa502e" aria-hidden="true"><path d="M10 4h20l-3 6H13zM12 12h16Q44 21 28 34H12Q-4 21 12 12"/><path stroke="#f5e9d7" fill="none" d="M3 18q17 7 34 0M3 23q17 7 34 0"/></svg>Bhoomi</b>
     <label class="forms">Start with <select id="form" aria-label="Starting shape"></select></label>
     <label class="mass">Clay <select id="mass" aria-label="Clay weight"></select></label>
     <div class="device"><span id="fps" aria-label="Frames per second">– FPS</span><span id="info">Mouse &amp; keyboard</span>
@@ -164,6 +164,57 @@
     <small>Floor at tool</small>
     <div class="measurement" id="floorGauge"></div>
   </section>
+  <dialog id="startStudio" aria-labelledby="studioTitle">
+    <small>Pottery studio</small>
+    <h1 id="studioTitle">Bhoomi</h1>
+    <p>How would you like to work today?</p>
+    <div class="stations">
+      <button id="chooseWheel">
+        <svg viewBox="0 0 240 145" aria-hidden="true">
+          <defs><linearGradient id="warm"><stop stop-color="#913e24"/><stop offset=".34" stop-color="#e9905b"/><stop offset=".88" stop-color="#9b4028"/></linearGradient></defs>
+          <ellipse cx="120" cy="122" rx="86" ry="14" fill="#994a3040"/>
+          <ellipse cx="120" cy="115" rx="82" ry="17" fill="#9e6241"/>
+          <ellipse cx="120" cy="109" rx="82" ry="17" fill="#db9d68"/>
+          <path d="M91 25C115 66 48 58 88 109Q118 119 152 109C192 58 125 66 149 25Z" fill="url(#warm)"/>
+          <ellipse cx="120" cy="25" rx="28" ry="6" stroke="#da8451" stroke-width="4" fill="#763623"/>
+          <path d="M76 79Q119 93 164 79M77 85Q118 99 163 85" fill="none" stroke="#ffdcad" stroke-width="3"/>
+        </svg>
+        <strong>Wheel throwing</strong><span>Center, open and pull</span>
+      </button>
+      <button id="chooseCoils">
+        <svg viewBox="0 0 240 145" aria-hidden="true">
+          <defs><linearGradient id="earth" x2="0" y2="1"><stop stop-color="#edaa70"/><stop offset="1" stop-color="#974429"/></linearGradient></defs>
+          <ellipse cx="120" cy="116" rx="72" ry="12" fill="#66342130"/>
+          <g fill="none" stroke="url(#earth)" stroke-width="16" stroke-linecap="round">
+            <path d="M86 104Q120 118 154 104"/><path d="M76 91Q120 109 164 91"/>
+            <path d="M67 77Q120 99 173 77"/><path d="M61 63Q120 86 179 63"/>
+            <ellipse cx="120" cy="48" rx="62" ry="17" fill="#884128"/>
+            <path d="M130 65C195 60 179 29 211 28"/>
+          </g>
+        </svg>
+        <strong id="coilChoice">Coil building</strong><span>Roll, stack and blend</span>
+      </button>
+    </div>
+    <p class="studioHelp">D-pad to choose · × to enter</p>
+  </dialog>
+  <dialog id="coilBench" aria-labelledby="coilTitle">
+    <div class="coilTop"><button id="coilBack">○ Studio</button><small>Coil building</small><span id="coilCount"></span></div>
+    <div class="coilBody">
+      <div><canvas id="coilCanvas" aria-label="Coil pot in progress"></canvas><p id="coilRead"></p></div>
+      <div>
+        <div id="coilSteps"><span>Roll</span><span>Score</span><span>Slip</span><span>Stack</span><span>Blend</span></div>
+        <h2 id="coilTitle"></h2>
+        <p id="coilHint"></p>
+        <progress id="coilMeter" max="1"></progress>
+        <p id="coilProgress"></p>
+        <button id="coilWork" class="primary"></button>
+        <div class="coilRow"><button id="coilIn">← Inward</button><button id="coilOut">Outward →</button></div>
+      </div>
+    </div>
+    <div class="coilRow"><button id="coilUndo">□ Undo</button><button id="coilNext"></button><button id="coilDone" class="primary">△ Finish pot</button></div>
+    <p id="coilStatus"></p>
+    <div class="studioHelp">Right stick ↔ inspect · Hold Space to work · A / D steer · Enter skip · Z undo · F finish</div>
+  </dialog>
   <dialog id="methods" aria-labelledby="methodTitle">
     <form method="dialog"><button id="leaveMethods">○ Back</button></form>
     <small>At the wheel · M or L1 + Create</small>
@@ -286,6 +337,8 @@
       </tbody>
     </table>
     <p>Release the triggers and move back down for another pass. With a mouse, hold on the lump to open it, then drag up to pull or sideways to shape.</p>
+    <small>Studio selection</small>
+    <p>Press L1 + Options together, H or the Bhoomi logo to change studios. At the coil bench, release triggers between actions. Triangle moves the finished piece to decoration. Circle returns to the studio menu.</p>
     <small>Techniques &amp; recovery</small>
     <p>Open More with L1 + Create or M. Use the D-pad and × to choose. Press ○ after a tear to recover. Turn with the left stick or Q/E to inspect. Trim below the tear if there is room, or crush, soak and knead the failed piece. Kneading clears wheel undo.</p>
     <small>Surface tools</small>

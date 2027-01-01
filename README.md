@@ -26,6 +26,28 @@ If you have the standalone build, open `Bhoomi.html` directly in Chrome or Edge.
 
 Install Node.js 22.12 or newer. In the project folder run `npm ci` and then `npm run dev`. Open the localhost URL printed by Vite in Chrome or Edge. Click in the game and press a button on your controller. The footer switches to gamepad bindings when the browser detects a standard gamepad.
 
+## Choose a studio
+
+Choose Wheel throwing or Coil building with the D-pad and Cross. Return with L1 + Options, H or the Bhoomi logo. A coil draft keeps the last completed layers in this browser. Circle leaves the bench and keeps a partial layer for this session.
+
+### Build a coil pot
+
+Start on the prepared clay base. Release both triggers between actions.
+
+| Action | PlayStation controller |
+| --- | --- |
+| Roll | Squeeze L2 + R2 together. Rock the left stick up and down for speed. Lighter pressure leaves a thicker rope. |
+| Score | Hold L2 to scratch the rim and rope. |
+| Slip | Hold R2 to wet the scored seam with liquid clay. |
+| Stack | Hold R2 and steer the left stick left to narrow or right to flare. |
+| Blend | Squeeze L2 + R2 together. Press Cross early to keep a ridge. |
+| Inspect or undo | Right stick left/right turns the board. Square undoes the current pass or last completed layer. |
+| Decorate | Press Triangle between layers. The stopped wheel opens with Brush selected. Circle opens Trim & save. |
+
+Cross can also skip scoring or slip. Incomplete joins increase the risk of cracking during firing. Complete one to ten layers. Finishing transfers the draft to the wheel and clears the draft slot. Save to the shelf before leaving the page.
+
+With a keyboard, hold Space to work and use A/D to shape. Enter skips, Z undoes and F finishes. On touch, hold the large action button and use a second finger for inward or outward steering.
+
 ## Throw a pot
 
 | Action | PlayStation controller | Keyboard |

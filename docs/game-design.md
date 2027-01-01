@@ -35,7 +35,7 @@ A player should be able to sit at a wheel, notice the clay beginning to drag und
 
 **Implementation status.** The wheel supports localized dents and tears, signed stretch and compression history, salvage cuts, reclaim, pinch pots, two stamps, chatter, sgraffito, procedural marbling and three jar collar profiles. [Surface sampling](../surface.js), [precision painting](../ink.js) and [recovery](../recovery.js) share the editable clay state. See the [player guide](../README.md#techniques-and-recovery).
 
-**Remaining work.** The main pull still raises full rings. Reclaim is a three-step batch process. Custom stamp artwork, fully modeled clay blending and locking galleries remain open. Coil and slab construction need a separate free-form mesh.
+**Remaining work.** The main pull still raises full rings. Reclaim is a three-step batch process. Custom stamp artwork, fully modeled clay blending and locking galleries remain open. Slab construction and noncircular coils still need free-form geometry.
 
 ### Local failure and clay history
 
@@ -65,9 +65,9 @@ Introduce surface techniques alongside local deformation. Schedule free-form han
 
 **Acceptance check.** Save and reopen a sample of each supported technique. Verify the marks survive turning, drying, firing and export. A stopped wheel must never turn a single stamp or scratch into a full band.
 
-### Proposed hand-building sequence
+### Hand-building sequence
 
-Start with a coiled bowl. Lay a base, guide one coil around the rim, then score, slip and blend each join. Let the player leave selected ridges visible. Test seam strength through drying and firing. Introduce a mode picker once this loop is playable alongside Throwing. Keep Continue prominent and allow returning directly to the last studio.
+The startup screen offers wheel throwing and coil building. [Coil building](../coils.js) uses a prepared base and up to ten circular layers. Each stage records pressure or coverage. Steering controls layer radius. The finished wall retains its ridges and seam strengths through painting, shelf storage and kiln simulation. Continue restores completed layers from local storage. Freehand rope paths and individual breaks within a seam remain future work.
 
 Next, build a four-panel planter from rolled slabs. Preserve the corners and test vertical joints. Both modes should share painting, glazing, firing and shelves with Throwing. Show each mode on the startup screen once it is playable.
 
