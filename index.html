@@ -199,7 +199,7 @@
   <dialog id="coilBench" aria-labelledby="coilTitle">
     <div class="coilTop"><button id="coilBack">○ Studio</button><small>Coil building</small><span id="coilCount"></span></div>
     <div class="coilBody">
-      <div><canvas id="coilCanvas" aria-label="Coil pot in progress"></canvas><p id="coilRead"></p></div>
+      <div><canvas id="coilCanvas" aria-label="Coil pot in progress"></canvas><p id="coilRead"></p><p id="coilShape"></p></div>
       <div>
         <div id="coilSteps"><span>Roll</span><span>Score</span><span>Slip</span><span>Stack</span><span>Blend</span></div>
         <h2 id="coilTitle"></h2>
@@ -385,6 +385,11 @@
     <small>Jars &amp; teapots · Lid wheel</small>
     <h2 id="lidTitle">Throw a fitted lid</h2>
     <canvas id="lidPreview" width="720" height="350"></canvas>
+    <div id="lidSizes">
+      <div>Pot opening Ø<strong id="lidMouth"></strong><span id="lidRadius"></span></div>
+      <div>Target collar Ø<strong id="lidTarget"></strong></div>
+      <div>Your collar Ø<strong id="lidCurrent"></strong></div>
+    </div>
     <p id="lidRead"></p>
     <button id="centerLid">Hold to center</button>
     <button id="collar">↕ Straight collar</button>
@@ -394,7 +399,7 @@
       <label>Dome · L ↕<input type="range" id="lid_rise" min="2" max="40" step=".1"><output></output></label>
       <label>Knob · L ↔<input type="range" id="lid_knob" min="3" max="30" step=".1"><output></output></label>
     </div>
-    <p>All sizes in mm. The collar sits inside the neck. Try 9–12 mm deep to keep it seated as you pour.</p>
+    <p>Ø means diameter. The collar fits inside the pot. Aim for 9–12 mm depth for pouring.</p>
     <div class="history"><button id="restartLid">□ Restart</button><button id="saveLid">× Save copy</button></div>
     <div id="lidError" role="alert"></div>
   </dialog>

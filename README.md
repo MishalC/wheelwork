@@ -39,7 +39,7 @@ Start on the prepared clay base. Release both triggers between actions.
 | Roll | Squeeze L2 + R2 together. Rock the left stick up and down for speed. Lighter pressure leaves a thicker rope. |
 | Score | Hold L2 to scratch the rim and rope. |
 | Slip | Hold R2 to wet the scored seam with liquid clay. |
-| Stack | Hold R2 and steer the left stick left to narrow or right to flare. |
+| Stack | Hold R2 and steer the left stick left to narrow or right to flare. Centered holds the same diameter. The bench compares the previous and new coil centerlines. For a vase, flare a few layers and then narrow the neck. |
 | Blend | Squeeze L2 + R2 together. Press Cross early to keep a ridge. |
 | Inspect or undo | Right stick left/right turns the board. Square undoes the current pass or last completed layer. |
 | Decorate | Press Triangle between layers. The stopped wheel opens with Brush selected. Circle opens Trim & save. |
@@ -176,9 +176,9 @@ Choose Learn, or press Create with Hands active. D-pad left/right browses Pot, V
 
 The dashed navy outline is the target body, scaled to your clay weight. After opening, the match percentage compares height and outer radii. Follow the arrow to lift, widen or narrow. It indicates direction, not the distance to move. A teapot is judged before attachments. Press Triangle in Learn or uncheck Ghost outline to hide it, then close the guide to resume.
 
-## Throw a teapot lid
+## Throw a jar or teapot lid
 
-Choose an unfired spouted pot on the shelf and press L2. Match L2 and R2 to center the lid blank on its own wheel. Release, then use R2 to widen and L2 to narrow the locating collar. Left stick up/down changes dome height, left/right shapes the knob and right stick up/down adjusts collar depth. Touch players can hold Center and use the four sliders. Try a 9–12 mm collar depth with the diameter 2–3 mm smaller than the measured neck. Square restarts, Circle cancels and Cross saves a separate copy.
+Choose an unfired pot on the shelf and press L2. Match L2 and R2 to center the lid blank on its own wheel. Release, then use R2 to widen and L2 to narrow the locating collar. Left stick up/down changes dome height, left/right shapes the knob and right stick up/down adjusts collar depth. Touch players can hold Center and use the four sliders. Try a 9–12 mm collar depth. The pot opening shows its inside diameter (Ø) and radius. Match Your collar to Target collar, the diameter of the ring that sits inside the neck. This target changes with depth and collar profile. The triggers slow down near the target. Look for the green fit message. Square restarts, Circle cancels and Cross saves a separate copy.
 
 Fire the copy to see its fit. Both pieces shrink 10% in this game. Each glaze coat uses another 0.4 mm of diametral clearance at the seating edges. The model estimates when the lid slips from its depth, clearance, rim overlap and top height. A tight collar rides above the mouth. A very small lid can drop inside. Once uncovered, water can spill over the rim. Refill resets the test. Open the unfired copy to throw a replacement.
 

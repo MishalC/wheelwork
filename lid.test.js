@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Clay } from './clay.js'
-import { mouth,lidFit,lidProfile } from './lid.js'
+import { mouth,lidFit,lidProfile,lidGuide } from './lid.js'
 import { blankPart } from './parts.js'
 import { pack,restore } from './updates.js'
 import { Pour } from './pour.js'
@@ -66,4 +66,27 @@ test('All five lessons respond to centering, opening and form without changing c
   const before=JSON.stringify(pack(c))
   for(const type in lessons) assert.equal(guide(c,type)[0],type==='Plate'?'Spread outward':'Lift the wall')
   assert.equal(JSON.stringify(pack(c)),before)
+})
+
+test('Recommended wet collar sizes seat across glaze counts and collar profiles',()=>{
+  for(const form of ['Cup','Vase','Bowl','Plate']) for(const collar of ['Straight','Taper','Bead']) {
+    const c=Clay.blank(form)
+    c.lid={width:mouth(c)*.68,depth:10,rise:14,knob:7,collar}
+    const guide=lidGuide(c,c.lid)
+    assert.equal(guide.rim,mouth(c))
+    assert.ok(guide.delta>0)
+    c.lid.width=guide.target
+    assert.ok(lidGuide(c,c.lid).ready)
+    for(let coats=0;coats<=3;coats++) assert.equal(lidFit(c,{coats}).label,'Seated')
+    c.lid.width+=5
+    assert.ok(lidGuide(c,c.lid).delta<0)
+  }
+})
+test('Guide distinguishes a shallow collar from a neck too tight for the lid',()=>{
+  const c=teapot(2.5,5)
+  c.lid.width=lidGuide(c,c.lid).target
+  assert.match(lidGuide(c,c.lid).advice,/depth/)
+  c.section[91][0]=.1
+  c.lid.depth=20
+  assert.equal(lidGuide(c,c.lid).target,undefined)
 })

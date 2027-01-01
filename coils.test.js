@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {CoilBuild,coilClay,limit,validRows} from './coils.js'
+import {CoilBuild,coilClay,limit,validRows,layerShape} from './coils.js'
 import {Clay} from './clay.js'
 import {pack,restore} from './updates.js'
 import {firingProfile} from './kiln.js'
@@ -97,4 +97,16 @@ test('Rocking the stick adds work but holding it still does not repeat a sweep',
   const first=b.progress
   b.tick(.1,1,1,0,.6)
   assert.ok(b.progress-first<first)
+})
+
+test('The bench compares the current coil with its supporting layer',()=>{
+  const b=new CoilBuild()
+  assert.equal(layerShape(b.rows),'')
+  layer(b,1,0)
+  assert.match(layerShape(b.rows),/^Straight/)
+  layer(b,1,1)
+  assert.match(layerShape(b.rows),/^Flaring/)
+  assert.match(layerShape(b.rows,{radius:.80}),/^Narrowing/)
+  layer(b,1,-1)
+  assert.match(layerShape(b.rows),/^Narrowing/)
 })

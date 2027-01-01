@@ -14,14 +14,38 @@ export function mouth(c,depth=0) {
 export const validLid=l=>l && (l.collar===undefined || ['Straight','Taper','Bead'].includes(l.collar)) && [['width',1,400],['depth',2,20],['rise',2,40],['knob',3,30]].every(
   ([k,a,b])=>Number.isFinite(l[k]) && l[k]>=a && l[k]<=b)
 
+// Use the same seating diameter for the wet sizing guide and fired fit.
+function seating(c,l) {
+  const rim=mouth(c), neck=mouth(c,l.depth)
+  const bead=l.collar==='Bead' ? 1.6 : 0
+  const relief=l.collar==='Taper' ? Math.min(2,rim-neck) : 0
+  return {rim,available:neck+relief-bead}
+}
+
+export function lidGuide(c,l) {
+  const {rim,available}=seating(c,l)
+  // Reserve 2–3 mm of wet clearance and enough overlap to support the lid.
+  // Even three glaze coats then leave space after the 10% shrink.
+  const min=Math.ceil(Math.max(4,rim*.35,available-3,rim-20+2/.45)*10)/10
+  const max=Math.floor((available-2)*10)/10
+  const width=Math.round(l.width*10)/10
+  if(max<min) return {rim,advice:'Neck too narrow here. Reduce collar depth or try a taper.'}
+  const target=Math.round((min+max)*5)/10
+  const delta=target-width
+  const sized=width>=min && width<=max
+  const advice=!sized ? (delta>0?'R2 · Widen':'L2 · Narrow')+' by '+Math.abs(delta).toFixed(1)+' mm' :
+    l.depth<6 ? 'Width on target. Push the right stick up for at least 6 mm of depth.' :
+    'Good fit · Collar width and depth are on target.'
+  return {rim,target,delta,advice,ready:sized && l.depth>=6}
+}
+
 export function lidFit(c,recipe) {
   const l=c.lid
   const coats=recipe?.coats ?? 0
-  // Bare seating surfaces, with a small allowance for glaze at both edges.
+  const {rim,available}=seating(c,l)
   const bead=l.collar==='Bead' ? 1.6 : 0
-  const relief=l.collar==='Taper' ? Math.min(2,mouth(c)-mouth(c,l.depth)) : 0
-  const gap=(mouth(c,l.depth)+relief-l.width-bead)*.9-.4*coats
-  const overlap=(l.width+20-mouth(c))*.45
+  const gap=(available-l.width)*.9-.4*coats
+  const overlap=(l.width+20-rim)*.45
   const label=gap<0 ? 'Too tight' : overlap<=0 ? 'Too small' :
     gap>3 || l.depth<6 || overlap<2 ? 'Loose' : 'Seated'
   const limit=label==='Too tight' ? 17 : label==='Too small' ? 0 :
@@ -88,7 +112,9 @@ export function lidWheel(ui,view,save) {
       if (offset) offset=Math.max(0,offset-dt*grip*.84)
       else {
         const speed=Math.abs(right-left)
-        l.width+=(right-left)*(5+32*speed)*dt
+        const distance=Math.abs(lidGuide(clay,l).delta ?? Infinity)
+        const fine=Math.min(1,.15+distance/9)
+        l.width+=(right-left)*(5+32*speed)*dt*fine
         l.rise+=lift*14*dt
         l.knob+=across*14*dt
         l.depth+=depth*9*dt
@@ -100,11 +126,16 @@ export function lidWheel(ui,view,save) {
         el.disabled=!!offset
         el.nextElementSibling.textContent=l[f].toFixed(1)
       })
-      const target=mouth(clay,l.depth)-(l.collar==='Bead'?1.6:0)
+      const guide=lidGuide(clay,l)
+      ui.lidMouth.textContent=guide.rim.toFixed(1)+' mm'
+      ui.lidRadius.textContent='Radius '+(guide.rim/2).toFixed(1)+' mm'
+      ui.lidTarget.textContent=guide.target ? guide.target.toFixed(1)+' mm' : '—'
+      ui.lidCurrent.textContent=l.width.toFixed(1)+' mm'
+      ui.lidRead.classList.toggle('seated',!offset && !!guide.ready)
       ui.centerLid.hidden=!offset
       ui.saveLid.disabled=!!offset
       ui.lidRead.textContent=offset ? 'Match L2 + R2 or hold Center · '+Math.round(100-100*offset)+'%' :
-        'Effective Ø '+target.toFixed(1)+' mm · Aim for a collar 2–3 mm smaller before firing.'
+        guide.advice
       model.draw(l,offset,spin)
       return .6*Math.max(grip,left,right,Math.abs(depth),Math.abs(lift),Math.abs(across))
     }

@@ -773,3 +773,18 @@ button.primary:hover:not(:disabled) { background: var(--navy-deep); color: var(-
   #coilBench h2,#coilHint {margin:5px 0}
   .coilTop small {display:none}
 }
+#coilShape {text-align:center;font-weight:600;color:var(--navy);margin:0;font-variant-numeric:tabular-nums}
+#lidSizes {display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:var(--sand);border-radius:12px;margin-top:8px;font-size:clamp(11px,2vw,13px);font-variant-numeric:tabular-nums}
+#lidSizes div {padding:8px 2px}
+#lidSizes div:nth-child(2) {background:var(--navy-soft);color:var(--navy)}
+#lidSizes strong {display:block;font-size:clamp(14px,3vw,20px);margin:2px 0}
+#lidRadius {font-size:11px}
+#lidRead {text-align:center;background:var(--ochre-soft);padding:6px 8px;border-radius:10px;margin:7px 0}
+#lidRead.seated {background:var(--sage-soft);color:var(--sage-deep)}
+#lidPreview {max-height:24dvh}
+@media(max-height:780px){
+  #lidWheel {padding:14px}
+  #lidWheel h2 {font-size:25px;margin:6px 0}
+  #lidPreview {max-height:19dvh}
+  #lidDimensions label {min-height:30px}
+}

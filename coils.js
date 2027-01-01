@@ -3,6 +3,18 @@ import {Clay,floorHeight} from './clay.js'
 export const stages=['Roll','Score','Slip','Stack','Blend']
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n))
 export const limit=10
+// The saved vessel uses the bowl blank's physical scale. Label the rope
+// centreline separately from the open space inside the finished rim.
+const scale=Clay.blank('Bowl').scale
+export function layerShape(rows,current) {
+  const row=current ?? rows.at(-1)
+  if(!row) return ''
+  const previous=rows.at(current?-1:-2)?.radius ?? .79
+  const diameter=r=>(r*20*scale).toFixed(1)
+  const before=diameter(previous),after=diameter(row.radius)
+  const shape=before===after?'Straight':row.radius<previous?'Narrowing':'Flaring'
+  return shape+' · Coil Ø '+before+' → '+after+' cm'
+}
 export const strength=row=>.32*row.score+.28*row.slip+.40*row.blend
 export function validRows(rows) {
   return Array.isArray(rows) && rows.length<=limit && rows.every((r,i)=>r &&

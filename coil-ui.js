@@ -1,11 +1,11 @@
-import {CoilBuild,coilClay,limit,stages,strength,validRows} from './coils.js'
+import {CoilBuild,coilClay,limit,stages,strength,validRows,layerShape} from './coils.js'
 import {coilView} from './coil-view.js'
 
 const hints={
   Roll:'Squeeze both triggers. Rock the left stick ↕ to roll faster. Light pressure leaves a thicker rope.',
   Score:'Scratch the joining surfaces with L2 so the next coil grips.',
   Slip:'Hold R2 to spread liquid clay along the scored seam.',
-  Stack:'Lay the coil with R2. Steer the left stick inward or outward to shape the wall.',
+  Stack:'Hold R2. Steer left to narrow, right to flare. Keep the stick centered for straight walls.',
   Blend:'Squeeze both triggers to smooth the seam. Stop early with × to keep a ridge.',
   Ready:'The wall is complete. Take your pot to the wheel for decoration.'
 }
@@ -93,6 +93,8 @@ export function studioMenu(ui,complete,clear) {
     ui.coilDone.disabled=!build.idle || !n
     ui.coilIn.disabled=ui.coilOut.disabled=stage!=='Stack'
     ui.coilRead.textContent=n ? n+' stacked · weakest join '+Math.round(Math.min(...rows.map(strength))*100)+'%' : 'Start on the clay base'
+    const active=stage==='Stack' || stage==='Blend'
+    ui.coilShape.textContent=layerShape(rows,active?build.current:null)
     ui.coilStatus.textContent=n && build.idle?'△ Finish now or roll another coil':''
     for(const [i,item] of [...ui.coilSteps.children].entries())
       item.className=stages[i]===stage?'active':i<build.index || ready?'done':''
@@ -121,9 +123,7 @@ export function studioMenu(ui,complete,clear) {
       angle+=dt*rotate*2
       const msg=build.wait?'Release triggers to begin':build.stage==='Ready'?'Complete':
         Math.round(build.progress*100)+'% · '+Math.round(build.current.width*100)+' mm rope'
-      const readout=build.stage==='Stack' && !build.wait ?
-        Math.round(build.progress*100)+'% · Ø '+(build.current.radius*20).toFixed(1)+' cm' : msg
-      if(last!==readout) ui.coilProgress.textContent=last=readout
+      if(last!==msg) ui.coilProgress.textContent=last=msg
       if(dirty || rotate){draw(build,angle);dirty=false}
       return force
     }

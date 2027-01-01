@@ -678,7 +678,7 @@ function shortcuts(pad, dt, paused) {
       if (tapped(6)) {
         const lid=selected?.parentElement.querySelector('[data-lid]')
         if (lid) lid.click()
-        else ui.pairHint.textContent='Choose an unfired pot with a spout to throw a lid.'
+        else ui.pairHint.textContent='Choose an unfired pot to throw a lid.'
       } else if (tapped(7)) {
         const test=selected?.parentElement.querySelector('[data-pour]')
         if (test) test.click()
