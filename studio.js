@@ -1,3 +1,4 @@
+import { ghost } from './ghost.js'
 import { lidProfile, lidFit } from './lid.js'
 import { fitting, bore } from './fittings.js'
 import { sectors, sector, motif, radiusAt } from './surface.js'
@@ -402,6 +403,7 @@ export function studio(clay) {
   let height = clay.height
   return {
     canvas,
+    ghost:ghost(camera),
     lidModel(color,output,diameter) {
       const stage=new T.Scene(), wheel=makeWheel(stage)
       stage.add(key.clone(),rim.clone(),new T.HemisphereLight(0xfff5eb,0x9e7864,1.3))
@@ -563,7 +565,7 @@ export function studio(clay) {
       hit.point.y-=pot.mesh.position.y
       return hit.point.divideScalar(pot.mesh.scale.x)
     },
-    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused, azimuth, hands, contacts) {
+    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused, azimuth, hands, contacts, lessonHeight=0) {
       if (paused && !repaint) return rotation
       repaint = !paused
       const decor = [clay.paint,clay.innerPaint,clay.outerPattern,clay.innerPattern]
@@ -609,14 +611,15 @@ export function studio(clay) {
       wheel.userData.contactShadow.position.x = scale*clay.ringOffset(0)
       height = T.MathUtils.damp(height, clay.height * scale, 9, dt)
       pot.mesh.material.roughness = .61 - .3 * moisture - .16 * (clay.water - .4)
-      const t = T.MathUtils.clamp((height - 1) / 1.8, 0, 1)
+      const framing=Math.max(height,lessonHeight)
+      const t = T.MathUtils.clamp((framing - 1) / 1.8, 0, 1)
       const trim = cut?.trim
       const turn = trim ? T.MathUtils.smoothstep(trim.flip,0,1) : 0
       elevation = T.MathUtils.damp(elevation, T.MathUtils.lerp(angleDegrees,62,turn), 10, dt)
       const angle = T.MathUtils.degToRad(elevation)
       const normalDistance = (8.6 + 2.65*t + 2.6*Math.max(0,height-2.8) + Math.max(0, Math.sin(angle)-.55)*2.6) * Math.max(1, (cut ? 1.68 : 1.85) / camera.aspect)
       const distance = T.MathUtils.lerp(normalDistance,6.4*Math.max(.75,scale)*Math.max(1,1.68/camera.aspect),turn)
-      const target = T.MathUtils.lerp(.56*Math.max(height,1)-.58,height-.42*scale,turn)
+      const target = T.MathUtils.lerp(.56*Math.max(framing,1)-.58,height-.42*scale,turn)
       camera.position.set(0, target + Math.sin(angle)*distance, Math.cos(angle)*distance)
       camera.lookAt(0, target, 0)
       const {r, y, gauge, offset = 0} = clay.contact

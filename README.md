@@ -114,6 +114,8 @@ Finish throwing, trimming and any body joins first. Save the pot. On the shelf, 
 
 Choose Learn, or press Create with Hands active. D-pad left/right browses Pot, Vase, Plate, Teapot and Cup. Up/down scrolls the instructions. Circle closes the guide without changing your work. Cross starts a fresh lump with live hints based on your wall profile. Open Learn again and press Square to stop coaching without losing the piece. These are suggested shapes, so you can cut and save at any time.
 
+The dashed teal outline is the target body, scaled to your clay weight. After opening, the match percentage compares height and outer radii. Follow the arrow to lift, widen or narrow. It indicates direction, not the distance to move. A teapot is judged before attachments. Press Triangle in Learn or uncheck Ghost outline to hide it, then close the guide to resume.
+
 ## Throw a teapot lid
 
 Choose an unfired spouted pot on the shelf and press L2. Match L2 and R2 to center the lid blank on its own wheel. Release, then use R2 to widen and L2 to narrow the locating collar. Left stick up/down changes dome height, left/right shapes the knob and right stick up/down adjusts collar depth. Touch players can hold Center and use the four sliders. Try a 9–12 mm collar depth with the diameter 2–3 mm smaller than the measured neck. Square restarts, Circle cancels and Cross saves a separate copy.

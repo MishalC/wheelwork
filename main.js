@@ -683,7 +683,8 @@ view.animate(time => {
       game.wheel.rpm>0 && !game.waitForRelease && !game.openedWithRight) : null
   showState(pad, input, contacts)
   touch.update(contacts,finish.wire,paused)
-  if (!finish.wire) book.update(game,pad,touch.enabled,dual())
+  const overlay=finish.wire ? null : book.overlay(game.clay)
+  if (!finish.wire) book.update(game,pad,touch.enabled,dual(),overlay)
   // Resizing clears the WebGL buffer. Adapt before drawing so the wheel stays visible.
   const fps = meter(time)
   if (fps != null && !paused) {
@@ -691,7 +692,8 @@ view.animate(time => {
     view.adapt(fps)
   }
   const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture, game.wheel.angle, game.risk > 1 || game.stress > .5, finish.wire,
-    game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts)
+    game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts,overlay?.height)
+  view.ghost(game.clay,overlay)
   finish.afterRender()
   vibrate(pad, time, {
     contacts,

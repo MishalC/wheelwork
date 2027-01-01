@@ -1,3 +1,4 @@
+import { compare,target } from './target.js'
 export const lessons={
   Pot:[
     'Pull a short, sturdy wall. Keep your fingers together so the base stays thick.',
@@ -84,19 +85,45 @@ export function lessonBook(ui,start) {
   ui.endLesson.onclick=()=>{active=null;ui.book.close()}
   return {
     shortcuts(tap) {
-      if (tap(1)) ui.book.close()
+      if (tap(3)) ui.showTarget.click()
+      else if (tap(1)) ui.book.close()
       else if (tap(2)) ui.endLesson.click()
       else if (tap(0)) ui.startLesson.click()
       else if (tap(14)||tap(15)) choose(index+(tap(14)?-1:1))
       else if (tap(12)||tap(13)) ui.lessonSteps.scrollBy(0,tap(12)?-120:120)
     },
-    update(game,pad,touch,paired) {
+    overlay(c) {
+      if (!active || !ui.showTarget.checked || c.form!=='Lump' || c.fixedSection || c.failure) return null
+      const match=c.open===1 ? compare(c,active) : null
+      return {type:active,match,height:(match ?? target(active)).height*c.scale}
+    },
+    update(game,pad,touch,paired,overlay) {
       const c=game.clay
       if (!active || c.form!=='Lump' || c.fixedSection || c.failure || game.tool!=='Hands' ||
           game.risk>1 || game.stress>.5 || !game.wheel.target || c.water>.66 || game.moisture<.16 ||
           c.open===1 && c.contact.gauge*c.scale<.05) return
-      const [title,hint]=guide(c,active)
-      ui.stage.textContent=active+' lesson'
+      let [title,hint]=guide(c,active)
+      const match=overlay?.match
+      if (match) {
+        const {action,score}=match
+        ui.stage.textContent=active+' · '+score+'% match'
+        if (action==='Above target') {
+          title='Above target'
+          hint='You can keep this taller form or undo your last pull to get closer.'
+        } else if (action==='Pull up') {
+          title='Lift the wall'
+          hint='Release at the rim. Start low for another gentle pass.'
+        } else if (action!=='Close fit') {
+          title=action
+          const force=match.worst>0?'R2':'L2'
+          hint=paired && pad ? 'Move both guides to the arrow. Hold '+(force==='R2'?'L1 + L2':'R1 + R2')+' gently while moving.' :
+            'Move to the arrow without pressure. Shape gently with '+force+' while moving.'
+        } else {
+          title='Ready to finish'
+          hint='The outline is close. Smooth with the rib, then cut and save.'
+        }
+      }
+      if (!match) ui.stage.textContent=active+' lesson'
       ui.title.textContent=title
       if (!hint || paired && game.hands && Math.abs(game.hands.inside-game.hands.outside)>.12) return
       let line=hint
