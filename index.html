@@ -226,16 +226,29 @@
       <div class="actions"><button type="button" id="back">Back</button><button type="button" id="flipPot">Flip &amp; trim <span class="padKey">△</span></button><button type="submit" class="primary"><span id="saveAction">Save to shelf</span> <span id="saveKey"></span></button></div>
     </form>
   </dialog>
-  <dialog id="gallery">
-    <form method="dialog"><button aria-label="Close shelf">✕</button></form>
-    <small>Bhoomi</small>
-    <h2>My shelf</h2>
-    <p>Saved in this browser on this device. Export a GLB for a separate 3D copy.</p>
-    <p id="shelfPad" hidden>↕ Choose · L1 Handle / spout · R1 Pair halves · △ Rework · □ Glaze or inspect · L2 Lid · R2 Pour · ○ Back</p>
-    <p id="pairHint" role="status"></p>
-    <div id="pieces"></div>
-    <p role="status" id="shelfStatus"></p>
-    <button class="primary" id="newLump">Start a new lump <span id="lumpKey"></span></button>
+  <dialog id="gallery" aria-labelledby="collectionTitle">
+    <div class="shelfHead">
+      <form method="dialog"><button>← Wheel</button></form>
+      <h2 id="collectionTitle">My shelves</h2>
+      <small id="collectionSize"></small>
+      <button class="primary" id="newLump">New lump <span id="lumpKey"></span></button>
+    </div>
+    <div class="displayCase">
+      <canvas id="shelfView" aria-hidden="true"></canvas>
+      <div id="shelfSlots" role="group" aria-label="Select a piece"></div>
+      <div id="emptyShelf"><h3>Room for your first piece</h3>Use Cut &amp; save at the wheel to place it here.</div>
+    </div>
+    <div class="shelfNav">
+      <span>Drag a piece to turn it</span>
+      <button id="prevShelf" aria-label="Previous shelves">←</button><strong id="pageNumber"></strong><button id="nextShelf" aria-label="Next shelves">→</button>
+      <span>Saved in this browser</span>
+    </div>
+    <div class="shelfFoot">
+      <p id="pairHint" role="status"></p>
+      <div id="pieces"></div>
+      <p id="shelfPad" hidden>D-pad Choose · R stick Turn · L1 Handle / spout · R1 Join · △ Rework · □ Glaze or inspect · L2 Lid · R2 Pour · ○ Back</p>
+      <p role="status" id="shelfStatus"></p>
+    </div>
   </dialog>
   <dialog id="lidWheel" aria-labelledby="lidTitle">
     <form method="dialog"><button aria-label="Leave lid wheel">✕</button></form>

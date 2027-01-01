@@ -1,3 +1,4 @@
+import { shelves } from './shelves.js'
 import { lidWheel,lidFit } from './lid.js'
 import { pourStation } from './pouring.js'
 import { workbench } from './workbench.js'
@@ -623,7 +624,9 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     showShelf()
     ui.shelfStatus.textContent='New copy saved. Choose Handle / spout to edit or add the other part.'
   })
+  const rack=shelves(ui,view)
   function showShelf() {
+    const entries=[]
     clearPair()
     ui.pieces.replaceChildren()
     ui.shelfStatus.textContent = ''
@@ -636,9 +639,6 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
           if (!Object.hasOwn(colors, item.body) || !item.image.startsWith('data:image/jpeg;base64,')) continue
           const clay = restore(item.clay)
           const row = document.createElement('article')
-          const image = new Image()
-          image.src = item.image
-          image.alt = ''
           const info = document.createElement('div')
           const title = document.createElement('h3')
           title.textContent = item.name
@@ -691,13 +691,14 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
             }
           })
           info.append(title, details, actions)
-          row.append(image, info)
+          row.hidden=true
+          row.append(info)
+          entries.push({row,clay,color:colors[item.body],finish:item.finish,name:item.name,turn:0})
           ui.pieces.append(row)
         } catch { ui.shelfStatus.textContent = 'A saved piece could not be opened.' }
       }
-      if (!ui.shelfPad.hidden && !ui.kiln.open) ui.pieces.querySelector('.actions button')?.focus()
-      if (!ids.length) ui.shelfStatus.textContent = 'Use Cut & save after opening or shaping the clay.'
     } catch { ui.shelfStatus.textContent = 'Allow storage in this browser to use the shelf.' }
+    rack.load(entries)
   }
   ui.savePiece.onsubmit = event => {
     event.preventDefault()
@@ -736,7 +737,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     ui.gallery.close()
   }
   return {
-    lids, pour, bench, joinControl,
+    rack, lids, pour, bench, joinControl,
     control(dt,input) { return controlKiln?.(dt,input) ?? 0 },
     get wire() { return wire },
     begin, cancel,

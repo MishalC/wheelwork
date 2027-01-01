@@ -560,11 +560,13 @@ function shortcuts(pad, dt, paused) {
     else if (tapped(0)) ui.savePiece.requestSubmit()
     else if (tapped(1)) ui.saveDialog.close()
   } else if (document.hasFocus() && ui.gallery.open) {
+    finish.rack.turn(analog(pad?.axes[2] ?? 0,.15)*dt*2.6)
     if (tapped(1)) ui.gallery.close()
     else if (tapped(0)) ui.newLump.click()
-    else if (tapped(6) || tapped(7) || tapped(12) || tapped(13) || tapped(2) || tapped(3) || tapped(4) || tapped(5)) {
-      const pieces = [...ui.pieces.querySelectorAll('.actions button:first-child')]
-      const selected = pieces.find(btn=>btn === document.activeElement) ?? pieces[0]
+    else if (tapped(12)||tapped(13)||tapped(14)||tapped(15))
+      finish.rack.move(Number(tapped(15))-Number(tapped(14)),Number(tapped(13))-Number(tapped(12)))
+    else if (tapped(6) || tapped(7) || tapped(2) || tapped(3) || tapped(4) || tapped(5)) {
+      const selected=finish.rack.action()
       if (tapped(6)) {
         const lid=selected?.parentElement.querySelector('[data-lid]')
         if (lid) lid.click()
@@ -583,7 +585,7 @@ function shortcuts(pad, dt, paused) {
         else ui.pairHint.textContent='Choose an unfired split piece to join.'
       } else if (tapped(3)) selected?.parentElement.querySelector('[data-rework]')?.click()
       else if (tapped(2)) selected?.click()
-      else if (selected) cycle(pieces,selected,tapped(12) ? -1 : 1).focus()
+
     }
   } else if (!paused && finish.wire?.trim) {
     if (tapped(11) && !ui.spinTrim.hidden) ui.spinTrim.click()

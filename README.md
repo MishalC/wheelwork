@@ -99,6 +99,8 @@ Reshape with the usual throwing controls. Press Circle for **Trim & save**. The 
 
 To trim, choose Flip & trim before saving. Match trigger pressure to center the foot, then release both triggers. Move the left stick horizontally for radius and vertically for angle. R3 or X stops or restarts the wheel for local cuts. Cut a shallow recess from the center outward. Lift the loop to skip a ring and bevel the outside edge. Watch the floor thickness at the loop. Cutting through blocks finishing until you undo or discard the trim. The counter estimates wet weight from clay volume and density. Removed grams count the current trimming session, excluding the wire cut and water loss.
 
+Open **Shelf** to see the collection on wooden shelves. Select a piece with the D-pad, arrow keys, a click or a tap. Drag across a pot or move the right stick sideways to turn it. Use the arrows below the shelves to see more. The gold nameplate marks the piece that the actions below will affect. Display sizes adjust to fit each space. Check the height in the details for actual dimensions. Turning a pot does not edit its saved shape.
+
 Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Bhoomi save.
 
 ## Make handles and spouts

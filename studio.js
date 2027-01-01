@@ -1,3 +1,4 @@
+import { cabinet } from './shelves.js'
 import { ghost } from './ghost.js'
 import { lidProfile, lidFit } from './lid.js'
 import { fitting, bore } from './fittings.js'
@@ -404,6 +405,27 @@ export function studio(clay) {
   return {
     canvas,
     ghost:ghost(camera),
+    cabinet(output,entries,columns) {
+      return cabinet(output,entries,columns,clayMesh,(stage,cam,width,height,target)=>{
+        const w=canvas.width,h=canvas.height
+        const scale=Math.min(w/width,h/height)
+        cam.left=-w/scale/2
+        cam.right=-cam.left
+        cam.top=h/scale/2
+        cam.bottom=-cam.top
+        cam.updateProjectionMatrix()
+        renderer.render(stage,cam)
+        repaint=true
+        const a=Math.round(width*scale),b=Math.round(height*scale)
+        if(target.width!==a || target.height!==b) {
+          target.width=a
+          target.height=b
+        }
+        const ctx=target.getContext('2d')
+        ctx.clearRect(0,0,a,b)
+        ctx.drawImage(canvas,(w-a)/2,(h-b)/2,a,b,0,0,a,b)
+      })
+    },
     lidModel(color,output,diameter) {
       const stage=new T.Scene(), wheel=makeWheel(stage)
       stage.add(key.clone(),rim.clone(),new T.HemisphereLight(0xfff5eb,0x9e7864,1.3))
