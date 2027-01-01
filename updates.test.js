@@ -47,6 +47,7 @@ test('a release under a subfolder is found there and carries the piece across', 
   game.reset('Vase')
   game.wet()
   game.handMoisture.left=.24
+  game.sponge=.52
   watchRelease(game, () => ({ angle:50, body:'Basalt' }), () => true)
   t.mock.timers.tick(30000)
   for (let i = 0; i < 5; i++) await new Promise(setImmediate)
@@ -60,5 +61,6 @@ test('a release under a subfolder is found there and carries the piece across', 
   assert.equal(saved.body, 'Basalt')
   assert.deepEqual(next.clay, game.clay)
   assert.deepEqual(next.handMoisture,game.handMoisture)
+  assert.equal(next.sponge,.52)
   assert.equal(next.strokes.length, game.strokes.length)
 })

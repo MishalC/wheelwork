@@ -1,6 +1,6 @@
 # Bhoomi · Game design specification and roadmap
 
-**Status** Proposed direction for future development. The starting point is [59793cd](https://github.com/MishalC/wheelwork/commit/59793cd). See the [player guide](../README.md) for features available today. Everything under the milestones is proposed. The order expresses priorities, with no release dates attached.
+**Status** Proposed direction for future development. The starting point is [59793cd](https://github.com/MishalC/wheelwork/commit/59793cd). See the [player guide](../README.md) for features available today. The first playable slice of Phase 1 is implemented. Later milestones are proposed. The order expresses priorities, with no release dates attached.
 
 ## The player experience
 
@@ -12,6 +12,7 @@ A player should be able to sit at a wheel, notice the clay beginning to drag und
 
 | Area | Already in the game | Starting files |
 |---|---|---|
+| Water and audio | Individual dips, sponge transfers and synthesized workshop sounds | [water.js](../water.js), [sound.js](../sound.js) |
 | Throwing | Weighted lump, centering, volume-preserving pulls, uneven walls, sagging, tearing and collapse | [clay.js](../clay.js), [throwing.js](../throwing.js) |
 | Touch and feel | Independent hand moisture, temporary slip tracks, adaptive resistance and rumble on supported devices | [moisture.js](../moisture.js), [rumble.js](../rumble.js), [controller.js](../controller.js), [tablet.js](../tablet.js) |
 | Making | Local painting, ribbing and carving, wire cutting, splitting, trimming, joining, handles, spouts and lids | [surface.js](../surface.js), [finish.js](../finish.js), [parts.js](../parts.js), [lid.js](../lid.js) |
@@ -135,7 +136,7 @@ Start in a small workshop. Choose a customer brief, estimate materials, make the
 
 ## Decisions to settle during prototyping
 
-1. Which hold gesture exposes individual dipping without interfering with the current two-hand controls?
+1. Validate the bowl shortcut on hardware. Hold L1 or, during two-hand throwing, L3. Use L2 and R2 independently.
 2. How much asymmetry can the existing ring model represent before a separate hand-building mesh is needed?
 3. Should the current single firing remain available as an optional quick finish alongside the full lifecycle?
 4. What tolerances, settling periods and economy values feel fair after playtesting?

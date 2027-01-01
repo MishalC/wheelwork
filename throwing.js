@@ -13,6 +13,7 @@ export class Throwing {
   stress = 0
   stressBand = 0
   pigment = '#254d95'
+  sponge = 0
   handMoisture = {left:.6,right:.6}
   // The refill button follows the hand that needs attention first.
   get moisture() { return Math.min(this.handMoisture.left,this.handMoisture.right) }
@@ -26,7 +27,9 @@ export class Throwing {
   buckle = null
   grace = 0
 
-  remember(state) {
+  spongeHistory = new WeakMap()
+  remember(state,spongeBefore) {
+    if (spongeBefore!==undefined) this.spongeHistory.set(state,spongeBefore)
     this.strokes.push(state)
     if (this.strokes.length > 60) this.strokes.shift()
   }
@@ -76,6 +79,8 @@ export class Throwing {
     if (!this.strokes.length) return
     if (this.clay.failure && !this.wheel.target) this.wheel.toggle()
     this.clay = this.strokes.pop()
+    this.sponge = this.spongeHistory.get(this.clay) ?? this.sponge
+    this.spongeHistory.delete(this.clay)
     this.stop()
     this.clearFailure()
     // Give the player a chance to slow down, sponge off water or undo

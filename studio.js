@@ -352,6 +352,14 @@ export function studio(clay) {
   const wire = cuttingWire()
   scene.add(wire)
   const pot = clayMesh(clay)
+  const sponge=new T.Mesh(new T.SphereGeometry(1,32,20),
+    new T.MeshStandardMaterial({color:0xe4aa43,roughness:.8,bumpMap:texture(128,(ctx,n)=>{
+      ctx.fillStyle='#ddd'
+      ctx.fillRect(0,0,n,n)
+      ctx.fillStyle='#444'
+      for(let i=0;i<860;i++) ctx.fillRect(Math.random()*n,Math.random()*n,2,2)
+    }),bumpScale:.012}))
+  scene.add(sponge)
   const cutter = loop()
   scene.add(cutter)
   // The cutaway follows the fixed section topology. Connect adjacent
@@ -589,8 +597,8 @@ export function studio(clay) {
       hit.point.y-=pot.mesh.position.y
       return hit.point.divideScalar(pot.mesh.scale.x)
     },
-    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused, azimuth, hands, contacts, lessonHeight=0) {
-      if (paused && !repaint) return rotation
+    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused, azimuth, hands, contacts, lessonHeight=0, waterAction) {
+      if (paused && !repaint && !waterAction && !sponge.visible) return rotation
       repaint = !paused
       const decor = [clay.paint,clay.innerPaint,clay.outerPattern,clay.innerPattern]
       if (marks!==clay.marks || clay.section !== section || decor.some((row,j)=>row.some((v,i)=>v!==bands[j][i]))) {
@@ -748,6 +756,19 @@ export function studio(clay) {
           cutter.rotation.set(Math.PI/2,-trim.angle,.70,'YZX')
           cutter.scale.setScalar(.78*scale)
         }
+      }
+      sponge.visible=!!waterAction?.touching
+      if (sponge.visible) {
+        const t=performance.now()*.005
+        const b=Math.round(32+25*Math.sin(t))
+        const [radius,y]=clay.section[6+b]
+        const a=.68+.25*Math.cos(t)
+        const orbit=clay.open===0?clay.eccentricity:clay.ringOffset(b)
+        sponge.position.set(scale*(orbit*Math.cos(rotation)+(radius+.065)*Math.sin(a)),scale*y,
+          scale*((radius+.065)*Math.cos(a)-orbit*Math.sin(rotation)))
+        sponge.scale.set(.21*scale,.18*scale,.115*scale)
+        sponge.rotation.y=a
+        sponge.material.color.set(waterAction.action==='absorb'?0xffbf4c:0xce8e32)
       }
       renderer.render(scene,camera)
       return wheel.rotation.y

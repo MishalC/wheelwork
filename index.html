@@ -80,6 +80,29 @@
       </div>
     </div>
   </main>
+  <button id="waterBowl" aria-label="Water bowl and sponge">
+    <svg viewBox="0 0 200 108" aria-hidden="true">
+      <defs>
+        <linearGradient id="stone"><stop stop-color="#345453"/><stop offset=".31" stop-color="#73958b"/><stop offset=".86" stop-color="#305450"/><stop offset="1" stop-color="#223e3d"/></linearGradient>
+        <linearGradient id="pool" x2="0" y2="1"><stop stop-color="#34636b"/><stop offset="1" stop-color="#9bd1cb"/></linearGradient>
+        <g id="bowlArt">
+          <ellipse cx="100" cy="88" rx="86" ry="13" fill="#70461c" opacity=".16"/>
+          <path d="M13 36Q21 93 88 93T163 36" fill="url(#stone)"/>
+          <ellipse cx="88" cy="36" rx="75" ry="29" fill="#f8e3bd"/>
+          <ellipse cx="88" cy="36" rx="71" ry="26" fill="#23413d"/>
+          <ellipse cx="88" cy="40" rx="66" ry="21" fill="url(#pool)"/>
+          <path d="M36 35Q46 27 71 25M108 56Q136 53 143 44" fill="none" stroke="#cdf8ee" stroke-linecap="round" stroke-width="3"/>
+          <g transform="rotate(-13 157 70)">
+            <rect x="123" y="55" width="69" height="37" rx="10" fill="#ab641e"/>
+            <rect x="123" y="48" width="69" height="30" rx="10" fill="#f2b64d"/>
+            <path d="M136 58h2m9 9h1m13-9h3m9 10h2m5-10h1m-22 11h1" stroke-linecap="round" stroke="#c6862c" stroke-width="5"/>
+          </g>
+        </g>
+      </defs>
+      <use href="#bowlArt"/>
+    </svg>
+    <span id="bowlKey">B · Bowl</span>
+  </button>
   <footer>
     <div class="bindings">
       <span><kbd id="moveKey">W S</kbd> Move</span>
@@ -135,6 +158,25 @@
     <small>Floor at tool</small>
     <div class="measurement" id="floorGauge"></div>
   </section>
+  <dialog id="bowl" aria-labelledby="waterTitle">
+    <form method="dialog"><button aria-label="Return to wheel">○ Back</button></form>
+    <small>At the wheel</small>
+    <h2 id="waterTitle">Water bowl</h2>
+    <svg viewBox="0 0 200 108" aria-hidden="true"><use href="#bowlArt"/><ellipse cx="85" cy="40" rx="30" ry="10" fill="none" stroke="#e2ffff" stroke-width="2"/></svg>
+    <div class="dips">
+      <button data-water="left">L2 · Left <output id="leftWet"></output></button>
+      <button data-water="right">R2 · Right <output id="rightWet"></output></button>
+    </div>
+    <div class="waterLevels"><strong>Sponge <output id="spongeLevel"></output></strong><span>Clay <output id="bodyWater"></output></span></div>
+    <div class="dips">
+      <button data-water="soak">↑ Soak</button>
+      <button data-water="wring">↓ Wring</button>
+      <button data-water="absorb">← Absorb</button>
+      <button data-water="dampen">→ Dampen</button>
+    </div>
+    <p id="waterHint"></p>
+    <small>Triggers or A / D to dip · D-pad or arrows for sponge</small>
+  </dialog>
   <dialog id="book" aria-labelledby="lessonTitle">
     <form method="dialog"><button aria-label="Back to wheel">✕</button></form>
     <small>Wheel lessons · From a lump</small>
@@ -162,6 +204,15 @@
     <label class="twoHandSetting"><strong>Two-hand throwing</strong><input type="checkbox" role="switch" id="twoHands"></label>
     <p>After opening, hold L1 for the inside hand and R1 for the outside. Move each with its stick. L2 widens, R2 narrows. Squeeze and lift together to pull. Release the shoulders for camera and speed. With Hands selected, L3 wets and R3 changes tools.</p>
     <p>Each hand dries with use. The percentage beside each trigger shows moisture in two-hand mode. As it falls, the trigger stiffens and the clay feels rougher. Rewet both with L3 in two-hand mode or L1 in classic mode. Below 5 mm, the guide turns red and the pressing hand pulses. Below 3 mm, it pulses faster.</p>
+    <p>Tap L1 (L3 with paired hands) for a quick splash. Hold for the bowl, then squeeze L2 or R2 to dip one hand. Circle returns to the wheel. On keyboard press B.</p>
+    <small>Workshop sound</small>
+    <div id="audioLevels">
+      <label>Mute all <input type="checkbox" id="muted"></label>
+      <label>Wheel <input type="range" id="motorSound" value="36"></label>
+      <label>Contact <input type="range" id="touchSound" value="70"></label>
+      <label>Ambience <input type="range" id="roomSound" value="45"></label>
+    </div>
+    <p>Click or tap the game once to enable sound. On the shelf, select a fired piece and press Create to hear it ring.</p>
     <small>Controller feedback</small>
     <div id="mix">
       <label>Wheel <input type="range" id="wheelMix" min="0" max="100" value="50"><output id="wheelLevel">50%</output></label>
@@ -246,7 +297,7 @@
     <div class="shelfFoot">
       <p id="pairHint" role="status"></p>
       <div id="pieces"></div>
-      <p id="shelfPad" hidden>D-pad Choose · R stick Turn · L1 Handle / spout · R1 Join · △ Rework · □ Glaze or inspect · L2 Lid · R2 Pour · ○ Back</p>
+      <p id="shelfPad" hidden>D-pad Choose · R stick Turn · Create Ring · L1 Handle / spout · R1 Join · △ Rework · □ Glaze or inspect · L2 Lid · R2 Pour · ○ Back</p>
       <p role="status" id="shelfStatus"></p>
     </div>
   </dialog>

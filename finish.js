@@ -74,7 +74,7 @@ function thumbnail(canvas) {
   return result.toDataURL('image/jpeg',.82)
 }
 
-export function finishing(ui, game, view, touch, colors, getBody, openCopy, newLump) {
+export function finishing(ui, game, view, touch, sound, colors, getBody, openCopy, newLump) {
   let wire = null, pulling = false, previousSpeed = 0
   const setMode = active => {
     document.body.classList.toggle('cutting', active)
@@ -655,6 +655,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
             return btn
           }
           button(item.finish ? 'Inspect' : 'Glaze & fire', () => kiln(item, clay))
+          if (item.finish) button('Tap to ring',()=>sound.tap(clay,item.finish)).dataset.ring='yes'
           if (item.finish && item.finish.crack==null && clay.parts?.some(p=>p.kind==='Spout'))
             button('Pour test',()=>pour.open(clay,colors[item.body],item.finish)).dataset.pour='yes'
           if (!item.finish) {

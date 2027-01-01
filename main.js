@@ -1,3 +1,5 @@
+import { workshopAudio } from './sound.js'
+import { waterStation } from './water.js'
 import { lessonBook } from './lessons.js'
 import { tablet, thumb } from './tablet.js'
 import { sector, radiusAt, handContacts } from './surface.js'
@@ -12,6 +14,8 @@ import { analog, controls, controllerName, feedback, rightStick } from './contro
 const game = new Throwing()
 const view = studio(game.clay)
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]))
+const sound=workshopAudio(ui)
+const bowl=waterStation(ui,game,sound)
 const touch=tablet(ui,game)
 const book=lessonBook(ui,()=>{
   keys.clear()
@@ -46,7 +50,18 @@ ui.mass.onchange = () => {
   game.clay.mass = Number(ui.mass.value)
   ui.mass.blur()
 }
-function wet() { if (!game.clay.failure) game.wet() }
+function wet() {
+  if (!game.clay.failure) { game.wet(); sound.splash() }
+}
+let dipButton=null, dipTime=0
+function openWater() {
+  keys.clear()
+  drag=null
+  dipButton=null
+  bowl.open()
+}
+ui.waterBowl.onclick=openWater
+addEventListener('gamepaddisconnected',()=>{dipButton=null})
 ui.speed.oninput = () => game.wheel.set(Number(ui.speed.value))
 ui.power.onclick = () => game.wheel.toggle()
 ui.wet.onclick = wet
@@ -122,6 +137,7 @@ addEventListener('keydown', e => {
     return
   }
   if (e.code === 'KeyF') { keys.clear(); finish.begin() }
+  else if (e.code === 'KeyB') openWater()
   else if (e.code === 'Space') { e.preventDefault(); wet() }
   else if (e.code === 'KeyX' && !game.clay.failure) game.wheel.toggle()
   else if (e.code === 'KeyI') switchSide()
@@ -263,7 +279,7 @@ function mouseInput() {
 
 const colors = { Terracotta: '#b96140', Porcelain: '#eddfc9', Celadon: '#749888', Basalt: '#494341' }
 let body = 'Terracotta'
-const finish = finishing(ui, game, view, touch, colors, () => body, (clay, material, name) => {
+const finish = finishing(ui, game, view, touch, sound, colors, () => body, (clay, material, name) => {
   game.remember(game.clay)
   if (clay.fixedSection) {
     game.mountSplit(clay)
@@ -470,6 +486,7 @@ function showState(pad, input, contacts) {
   label(ui.rpm, Math.round(rpm) + ' RPM')
   if (+ui.speed.value !== Math.round(target)) ui.speed.value = Math.round(target)
   label(ui.powerAction, stopped ? 'Start' : 'Stop')
+  label(ui.bowlKey,pad ? (dual()?'Hold L3':'Hold L1') : touch.enabled?'Bowl':'B · Bowl')
   const dry=game.moisture<.25
   const fill=Math.round(game.moisture*100)+'%'
   if (ui.wet.dataset.dry!==String(dry)) ui.wet.dataset.dry=String(dry)
@@ -513,7 +530,7 @@ function showState(pad, input, contacts) {
   for (const btn of ui.tools.children) btn.disabled=!!clay.mountOffset
   label(ui.finishAction,clay.fixedSection ? 'Trim & save' : 'Cut & save')
   ui.finish.disabled = opening || !!clay.failure || !!clay.mountOffset
-  ui.power.disabled = ui.speed.disabled = ui.wet.disabled = !!clay.failure
+  ui.power.disabled = ui.speed.disabled = ui.waterBowl.disabled = ui.wet.disabled = !!clay.failure
   ui.mass.disabled=!!clay.failure || !!clay.fixedSection
   ui.mass.parentElement.hidden=!!clay.fixedSection
   for (const side of ['left','right']) {
@@ -534,7 +551,10 @@ let prev = 0, last = {}, held = [], lastInput = 0
 function shortcuts(pad, dt, paused) {
   const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
   const tapped = i => down[i] && !held[i]
-  if (document.hasFocus() && ui.book.open) {
+  if (paused || !pad || finish.wire) dipButton=null
+  if (document.hasFocus() && ui.bowl.open) {
+    if (tapped(1)) ui.bowl.close()
+  } else if (document.hasFocus() && ui.book.open) {
     book.shortcuts(tapped)
   } else if (document.hasFocus() && ui.lidWheel.open) {
     if (tapped(1)) ui.lidWheel.close()
@@ -571,6 +591,7 @@ function shortcuts(pad, dt, paused) {
     else if (tapped(0)) ui.savePiece.requestSubmit()
     else if (tapped(1)) ui.saveDialog.close()
   } else if (document.hasFocus() && ui.gallery.open) {
+    if (tapped(8)) finish.rack.action()?.parentElement.querySelector('[data-ring]')?.click()
     finish.rack.turn(analog(pad?.axes[2] ?? 0,.15)*dt*2.6)
     if (tapped(1)) ui.gallery.close()
     else if (tapped(0)) ui.newLump.click()
@@ -619,7 +640,12 @@ function shortcuts(pad, dt, paused) {
     else if (tapped(9)) switchSide()
     if (tapped(0) && !game.clay.failure) game.wheel.toggle()
     const paired=dual()
-    if (tapped(paired ? 10 : 4)) wet()
+    const dip=paired ? 10 : 4
+    if (tapped(dip)) { dipButton=dip; dipTime=0 }
+    if (dipButton!==null) {
+      if (!down[dipButton]) { dipButton=null; wet() }
+      else if ((dipTime+=dt)>=.35) openWater()
+    }
     if (tapped(paired ? 11 : 5)) chooseTool(cycle(tools, game.tool))
     if (!paired && !game.clay.fixedSection && !game.clay.failure && (tapped(10) || tapped(11))) {
       const mass = game.clay.mass + (tapped(10) ? -.25 : .25)
@@ -662,8 +688,11 @@ view.animate(time => {
   const dt = Math.min(.10, (time - prev) / 1000)
   prev = time
   const pad = getPad()
-  const paused = !document.hasFocus() || document.hidden || !!modal()
-  shortcuts(pad, dt, paused)
+  const focused=document.hasFocus() && !document.hidden
+  const blocked=!focused || !!modal()
+  shortcuts(pad, dt, blocked)
+  const paused=blocked || !!modal()
+  const waterAction=focused && ui.bowl.open ? bowl.tick(dt,pad) : null
   const buttons = controls(pad, keys)
   buttons.across=Number(keys.has('KeyE'))-Number(keys.has('KeyQ')) || analog(pad?.axes[0] ?? 0,.15)
   if (pad && dual() && !paused && !finish.wire && !keys.size) {
@@ -719,7 +748,17 @@ view.animate(time => {
     view.adapt(fps)
   }
   const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture, game.wheel.angle, game.risk > 1 || game.stress > .5, finish.wire,
-    game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts,overlay?.height)
+    game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts,overlay?.height,waterAction)
+  const trim=finish.wire?.trim
+  sound.frame({
+    rpm:paused ? 0 : game.wheel.rpm,
+    contacts:paused ? null : feedbackHands,
+    tool:trim?.cutting ? 'Trim' : finish.wire ? 'Wire' : game.tool,
+    pressure:paused ? 0 : pressure,
+    motion:Math.max(Math.abs(input.lift),Math.abs(input.pair?.inside ?? 0),Math.abs(input.pair?.outside ?? 0)),
+    phase:focused && ui.kiln.open && ui.kiln.dataset.phase,
+    water:waterAction?.touching && waterAction.flow>0
+  })
   view.ghost(game.clay,overlay)
   finish.afterRender()
   vibrate(pad, time, {

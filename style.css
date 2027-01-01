@@ -657,3 +657,25 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 .force output.dry:not(.thin) { color:#a14b0e }
 .force:has(output:not([hidden])) { gap:5px }
 .force output:not([hidden]) { font-size:11px }
+
+#waterBowl { position:fixed; left:28%; bottom:14%; transform:translateX(-50%); flex-direction:column; gap:0; padding:3px 6px; background:transparent; border:0; color:#355e5b; font-weight:600; font-size:12px }
+#waterBowl svg { width:clamp(84px,10vw,145px) }
+#waterBowl:hover { background:#fff7e977 }
+.cutting #waterBowl { display:none }
+#bowl { margin:auto auto auto 3vw; width:min(370px,42vw); max-height:94dvh; overflow:auto; padding:20px; box-shadow:0 12px 45px #59351738 }
+#bowl::backdrop { background:#50331e19 }
+#bowl svg { width:60%; display:block; margin:auto }
+#bowl ellipse { opacity:0 }
+#bowl[data-action]:not([data-action=""]) ellipse { animation:rippling .8s linear infinite; transform-origin:85px 40px }
+@keyframes rippling { from { opacity:.95; transform:scale(.25) } to { opacity:0; transform:scale(1.8) } }
+.dips,#audioLevels { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 }
+.dips button { justify-content:center; user-select:none; -webkit-user-select:none; touch-action:none; padding:12px 4px; font-variant-numeric:tabular-nums }
+.dips .working { background:#315f59; color:#fff }
+.waterLevels,#audioLevels label { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.waterLevels { border-bottom:4px solid #e5d5bc; padding:6px 0; position:relative }
+.waterLevels::after { content:''; position:absolute; bottom:-4px; background:#347c80; height:4px; width:calc(100% * var(--soaked,0)) }
+#waterHint { color:#315f59; min-height:2.8em; margin:6px 0 }
+#audioLevels input[type=range] { min-width:0; width:60% }
+.tablet #waterBowl { bottom:32%; left:27% }
+@media (orientation:portrait) { .tablet #waterBowl { left:14%; bottom:45% } }
+@media(max-width:730px) { #bowl { width:min(360px,94vw); margin:auto } #waterBowl { bottom:22% } }
