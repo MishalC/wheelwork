@@ -133,10 +133,10 @@ export function drawJoin(canvas,j,color,force) {
   ctx.clearRect(0,0,480,300)
   ctx.translate(240,y)
   const gradient=ctx.createLinearGradient(-108,0,108,0)
-  gradient.addColorStop(0,'#321b1377')
+  gradient.addColorStop(0,'#382b1d77')
   gradient.addColorStop(.34,'#fff2cd44')
   gradient.addColorStop(.6,'#ffffff00')
-  gradient.addColorStop(1,'#27140da8')
+  gradient.addColorStop(1,'#382b1da8')
   for (const upper of [false,true]) {
     const c=upper ? b : a
     const top=upper ? floorHeight : a.height
@@ -161,7 +161,7 @@ export function drawJoin(canvas,j,color,force) {
       ctx.fill()
       ctx.strokeStyle='#fff1cd88'
       ctx.stroke()
-      ctx.fillStyle='#492b20'
+      ctx.fillStyle='#382b1d'
       ctx.beginPath()
       ctx.ellipse(0,rimY,c.section[90][0]*scale,c.section[90][0]*scale*.14,0,0,tau)
       ctx.fill()
@@ -175,7 +175,7 @@ export function drawJoin(canvas,j,color,force) {
       const x=Math.sin(angle)*r
       const smooth=clamp(j.rows[4][i])
       ctx.globalAlpha=1-smooth
-      ctx.strokeStyle=j.rows[2][i]>.1 ? '#edbc86' : score[i]>.1 ? '#562d1b' : '#ffdc93'
+      ctx.strokeStyle=j.rows[2][i]>.1 ? '#edbc86' : score[i]>.1 ? '#382b1d' : '#ffdc93'
       ctx.lineWidth=j.rows[2][i]>.1 ? 5 : 2
       ctx.beginPath()
       ctx.moveTo(x,dy)
@@ -188,9 +188,9 @@ export function drawJoin(canvas,j,color,force) {
     ctx.translate(0,(j.stage===0?1:j.stage===1?-1:j.stage===2?Math.cos(j.turn*.35):0)*gap/2)
     ctx.rotate(j.stage===1 ? .45 : -.45)
     ctx.translate(0,12*(1-force))
-    ctx.fillStyle='#693a21'
+    ctx.fillStyle='#5d4e3d'
     ctx.fillRect(16,-5,98,10)
-    ctx.fillStyle=j.stage===4?'#d7a154':j.stage===2?'#edbc86':'#bcc8c9'
+    ctx.fillStyle=j.stage===4?'#c8af36':j.stage===2?'#edbc86':'#c8dbe4'
     ctx.beginPath()
     ctx.roundRect(0,j.stage===4?-23:-7,42,j.stage===4?46:14,6)
     ctx.fill()

@@ -68,7 +68,7 @@ function thumbnail(canvas) {
   result.width = result.height = 256
   const size = Math.min(canvas.width, canvas.height)
   const context = result.getContext('2d')
-  context.fillStyle = '#f5ead9'
+  context.fillStyle = '#f3e9d2'
   context.fillRect(0,0,256,256)
   context.drawImage(canvas,(canvas.width-size)/2,(canvas.height-size)/2,size,size,0,0,256,256)
   return result.toDataURL('image/jpeg',.82)
@@ -596,7 +596,7 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
       canvas.width=canvas.height=512
       view.previewGlaze(j.result,colors[jointBody],null,23,canvas)
       const ctx=ui.joinView.getContext('2d')
-      ctx.fillStyle='#f5ead9'
+      ctx.fillStyle='#f3e9d2'
       ctx.fillRect(0,0,960,600)
       ctx.drawImage(canvas,180,0,600,600)
     } else if (!done) drawJoin(ui.joinView,j,colors[jointBody],force)

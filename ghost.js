@@ -65,15 +65,15 @@ export function ghost(camera) {
     for(let j=0;j<h;j++) if(spans[j]) contour.lineTo(w/2+spans[j],j)
     for(let j=h-1;j>=0;j--) if(spans[j]) contour.lineTo(w/2-spans[j],j)
     contour.closePath()
-    ctx.fillStyle='rgba(40,165,152,.08)'
+    ctx.fillStyle='rgba(38,70,83,.08)'
     ctx.fill(contour)
     ctx.lineJoin=ctx.lineCap='round'
     ctx.setLineDash([7,5])
     for(const path of [contour,rim]) {
-      ctx.strokeStyle='#fafff4cf'
+      ctx.strokeStyle='#fffceacf'
       ctx.lineWidth=4
       ctx.stroke(path)
-      ctx.strokeStyle='#126c68'
+      ctx.strokeStyle='#264653'
       ctx.lineWidth=2
       ctx.stroke(path)
     }
@@ -93,10 +93,10 @@ export function ghost(camera) {
     ctx.lineTo(length,0)
     ctx.lineTo(length-8,6)
     ctx.lineWidth=7
-    ctx.strokeStyle='#fff9eb'
+    ctx.strokeStyle='#fffcea'
     ctx.stroke()
     ctx.lineWidth=3.5
-    ctx.strokeStyle='#aa4820'
+    ctx.strokeStyle='#9f3b25'
     ctx.stroke()
   }
 }

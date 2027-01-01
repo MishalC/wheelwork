@@ -14,12 +14,12 @@ function grain() {
   canvas.width=1024
   canvas.height=256
   const ctx=canvas.getContext('2d')
-  ctx.fillStyle='#995931'
+  ctx.fillStyle='#5d4e3d'
   ctx.fillRect(0,0,1024,256)
   for(let j=0;j<1700;j++) {
     const y=Math.random()*266-5,x=Math.random()*1300-300
     ctx.beginPath()
-    ctx.strokeStyle=j%2 ? '#38160122':'#ffdb921e'
+    ctx.strokeStyle=j%2 ? '#382b1d22':'#cbbba91e'
     ctx.lineWidth=.3+Math.random()*1.6
     ctx.moveTo(x,y)
     for(let i=1;i<=32;i++) ctx.lineTo(x+i*12,y+2*Math.sin((x+i*12)/95+y/17)+Math.sin(i*.31))
@@ -64,13 +64,13 @@ export function cabinet(output,entries,columns,makePot,render) {
   for(let i=0;i<2;i++) {
     const y=deck(i+1)
     board(0,y-rail/2,0,width,rail,2.68)
-    board(0,y-.027,1.35,width,.055,.035,0xffd69b)
-    board(0,y-rail+.02,1.35,width,.04,.04,0x754734)
+    board(0,y-.027,1.35,width,.055,.035,0xf3e9d2)
+    board(0,y-rail+.02,1.35,width,.04,.04,0x9a8a78)
     shadow(0,y+row/Math.cos(angle)-.3,-1.38,width*2,row*.9,.52,false)
     shadow(0,y,-1.38,width*2,row*.46,.34,false)
   }
   for(const side of [-1,1]) {
-    board(side*(width/2-.09),0,-.02,.18,height*1.2,2.64,0xd3b39a)
+    board(side*(width/2-.09),0,-.02,.18,height*1.2,2.64,0xcbbba9)
     shadow(side*width/2,0,-1.39,1.6,height*2,.55,false)
   }
   for(const [i,entry] of entries.entries()) {
@@ -113,9 +113,9 @@ function shadowTexture() {
   canvas.width=canvas.height=128
   const ctx=canvas.getContext('2d')
   const g=ctx.createRadialGradient(64,64,0,64,64,64)
-  g.addColorStop(0,'#2b1004')
-  g.addColorStop(.55,'#31140888')
-  g.addColorStop(1,'#35170800')
+  g.addColorStop(0,'#382b1d')
+  g.addColorStop(.55,'#382b1d88')
+  g.addColorStop(1,'#382b1d00')
   ctx.fillStyle=g
   ctx.fillRect(0,0,128,128)
   return new T.CanvasTexture(canvas)
