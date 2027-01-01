@@ -53,7 +53,7 @@ function clayMesh(piece) {
   const custom = new T.Color()
   const tint = new T.Color()
   const base = new T.Color()
-  function update(profile, clay, body = '#b96140', finish, footOnly = false) {
+  function update(profile, clay, body = '#d2644b', finish, footOnly = false) {
     if (clay?.ink || painted) footOnly=false
     if (clay?.damage || torn) {
       original ??= geometry.index.clone()
@@ -243,13 +243,13 @@ function texture(size, paint) {
 
 function wood(ctx, size) {
   const half = size / 2
-  ctx.fillStyle = '#bc8861'
+  ctx.fillStyle = '#5d4e3d'
   ctx.fillRect(0,0,size,size)
   ctx.translate(half, half)
   for (let i = 0; i < 1800; i++) {
     const r = Math.random() * half
     const start = Math.random() * tau
-    ctx.strokeStyle = i % 2 ? '#50260f14' : '#ffdb991c'
+    ctx.strokeStyle = i % 2 ? '#382b1d24' : '#cbbba91c'
     ctx.lineWidth = Math.random() * 2
     ctx.beginPath()
     ctx.arc(0, 0, r, start, start + Math.random() * Math.PI)
@@ -257,7 +257,7 @@ function wood(ctx, size) {
   }
   for (const fraction of [.36, .55, .73, .88, .965]) {
     for (const offset of [0, 3]) {
-      ctx.strokeStyle = offset ? '#ffdaa999' : '#5e351fcc'
+      ctx.strokeStyle = offset ? '#cbbba999' : '#382b1dcc'
       ctx.lineWidth = 2
       ctx.beginPath()
       ctx.arc(0, 0, half * fraction + offset, 0, tau)
@@ -266,13 +266,13 @@ function wood(ctx, size) {
   }
   for (let i = 0; i < 60; i++) {
     ctx.rotate(tau / 60)
-    ctx.fillStyle = '#613e26aa'
+    ctx.fillStyle = '#382b1daa'
     ctx.fillRect(half*.92, 0, i % 5 ? 6 : 15, 2)
   }
   // A single inlaid marker makes speed changes legible on the circular bat.
-  ctx.fillStyle = '#522d1d'
+  ctx.fillStyle = '#382b1d'
   ctx.fillRect(half*.89, -9, half*.105, 18)
-  ctx.fillStyle = '#ffe2a3'
+  ctx.fillStyle = '#c8af36'
   ctx.fillRect(half*.90, -5, half*.09, 10)
 }
 
@@ -288,11 +288,11 @@ function makeWheel(scene) {
     group.add(mesh)
     return mesh
   }
-  disk(1.78, 1.78, .16, -.08, '#a47250')
-  disk(1.78, 1.73, .06, -.19, '#8a5737')
-  disk(1.56, 1.56, .11, -.275, '#44352c')
-  disk(1.62, 1.67, .21, -.435, '#6c5c4e')
-  disk(1.67, 1.65, .04, -.56, '#3b312c')
+  disk(1.78, 1.78, .16, -.08, '#5d4e3d')
+  disk(1.78, 1.73, .06, -.19, '#382b1d')
+  disk(1.56, 1.56, .11, -.275, '#382b1d')
+  disk(1.62, 1.67, .21, -.435, '#5d4e3d')
+  disk(1.67, 1.65, .04, -.56, '#382b1d')
   const face = new T.Mesh(
     new T.CircleGeometry(1.78, 128),
     new T.MeshStandardMaterial({ map: texture(1024, wood), roughness: .72 })
@@ -303,10 +303,10 @@ function makeWheel(scene) {
   const map = texture(256, (ctx, size) => {
     const h = size/2
     const g = ctx.createRadialGradient(h,h,0,h,h,h)
-    g.addColorStop(0,'#321809e6')
-    g.addColorStop(.58,'#321809a6')
-    g.addColorStop(.75,'#32180936')
-    g.addColorStop(1,'#32180900')
+    g.addColorStop(0,'#382b1de6')
+    g.addColorStop(.58,'#382b1da6')
+    g.addColorStop(.75,'#382b1d36')
+    g.addColorStop(1,'#382b1d00')
     ctx.fillStyle = g
     ctx.fillRect(0,0,size,size)
   })
@@ -395,7 +395,7 @@ export function studio(clay) {
   scene.add(wire)
   const pot = clayMesh(clay)
   const sponge=new T.Mesh(new T.SphereGeometry(1,32,20),
-    new T.MeshStandardMaterial({color:0xe4aa43,roughness:.8,bumpMap:texture(128,(ctx,n)=>{
+    new T.MeshStandardMaterial({color:0xc8af36,roughness:.8,bumpMap:texture(128,(ctx,n)=>{
       ctx.fillStyle='#ddd'
       ctx.fillRect(0,0,n,n)
       ctx.fillStyle='#444'
@@ -518,7 +518,7 @@ export function studio(clay) {
       model.update(piece.profile,piece,color,finish)
       model.fitParts(piece,color,finish)
       const lid=model.mesh.getObjectByName('Lid') ?? new T.Mesh(new T.CylinderGeometry(piece.section[70][0],piece.section[70][0],.055,64),
-        new T.MeshStandardMaterial({color:0x664431}))
+        new T.MeshStandardMaterial({color:0x5d4e3d}))
       if (!piece.lid) {
         lid.position.set(piece.ringOffset(64),piece.height,0)
         model.mesh.add(lid)
@@ -600,7 +600,7 @@ export function studio(clay) {
         renderer.render(preview,camera)
         const ctx = output.getContext('2d')
         const size = Math.min(canvas.width,canvas.height)
-        ctx.fillStyle = '#f5ead9'
+        ctx.fillStyle = '#f3e9d2'
         if (dipping) ctx.clearRect(0,0,output.width,output.height)
         else ctx.fillRect(0,0,output.width,output.height)
         ctx.drawImage(canvas,(canvas.width-size)/2,(canvas.height-size)/2,size,size,0,0,output.width,output.height)
@@ -730,7 +730,7 @@ export function studio(clay) {
       insideGuide.scale.set(inner, inner, 1)
       axis.visible = clay.open === 0 || !!clay.mountOffset
       axis.position.y = (clay.height+.02)*scale
-      guide.material.color.set(clay.open===0 && !clay.eccentricity ? '#8dffb3' : warning ? '#ff6847' : moisture<.25 ? '#ff942d' : moisture>.74 ? '#82e9f6' : pressure ? '#fff5d6' : '#ffcf78')
+      guide.material.color.set(clay.open===0 && !clay.eccentricity ? '#8dffb3' : warning ? '#ff6847' : moisture<.25 ? '#ff942d' : moisture>.74 ? '#82e9f6' : pressure ? '#fffcea' : '#c8af36')
       const hover = clay.open===0 ? .12*scale : .035*scale
       tips[0].position.set(dx-ring-hover*(1-input.left),guide.position.y,dz)
       tips[1].position.set(dx+ring+hover*(1-input.right),guide.position.y,dz)

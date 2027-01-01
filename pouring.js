@@ -27,15 +27,15 @@ export function pourStation(ui,view) {
     const scale=k/pot.unit
     const velocity=speed*scale, gravity=9.81*scale
     ctx.clearRect(0,0,840,500)
-    ctx.fillStyle='#94bdbc'
+    ctx.fillStyle='#c8dbe4'
     ctx.fillRect(0,469,840,31)
-    ctx.fillStyle='#407a7d'
+    ctx.fillStyle='#264653'
     ctx.fillRect(0,469,840,4)
     if (spill) {
       const [rx,ry]=pot.rim
       const u=262+k*(rx*Math.cos(angle)+(ry-pot.pivot)*Math.sin(angle))
       const v=210-k*((ry-pot.pivot)*Math.cos(angle)-rx*Math.sin(angle))
-      ctx.strokeStyle='#5cabbc'
+      ctx.strokeStyle='#264653'
       ctx.lineWidth=10
       ctx.beginPath()
       ctx.moveTo(u,v)
@@ -58,8 +58,8 @@ export function pourStation(ui,view) {
     }
     ctx.lineCap='round'
     ctx.lineWidth=Math.max(4,k*pot.bore*1.55)
-    ctx.strokeStyle='#348b9f'
-    ctx.fillStyle='#348b9f'
+    ctx.strokeStyle='#264653'
+    ctx.fillStyle='#264653'
     ctx.beginPath()
     for (const d of drops) {
       const t=d.age+=dt

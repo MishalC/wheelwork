@@ -313,7 +313,7 @@ function mouseInput() {
   return { left: Math.max(0, -force), right: Math.max(0, force), lift: 0 }
 }
 
-const colors = { Terracotta: '#b96140', Porcelain: '#eddfc9', Celadon: '#749888', Basalt: '#494341' }
+const colors = { Terracotta: '#d2644b', Porcelain: '#f3e9d2', Celadon: '#8e9775', Basalt: '#382b1d' }
 let body = 'Terracotta'
 const finish = finishing(ui, game, view, touch, sound, colors, () => body, (clay, material, name) => {
   game.remember(game.clay)

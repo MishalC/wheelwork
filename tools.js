@@ -30,16 +30,16 @@ function woodenRib() {
   thumbHole.absarc(.26,.065,.078,0,2*Math.PI)
   shape.holes.push(thumbHole)
   add(group,new T.ExtrudeGeometry(shape,{depth:.055,bevelThickness:.012,bevelSize:.012,bevelSegments:3}),
-    material('#d29a55',.56),0,0,-.03)
+    material('#c8af36',.56),0,0,-.03)
   group.rotation.y = -.35
   return group
 }
 
 function brush() {
   const group = new T.Group()
-  shaft(group,material('#244a49'),.38,1.33,.056,.032)
+  shaft(group,material('#264653'),.38,1.33,.056,.032)
   shaft(group,material('#bd9652',.25,.54),.21,.45,.072,.06)
-  const hair = material('#773f28')
+  const hair = material('#382b1d')
   shaft(group,hair,.046,.21,.035,.074)
   group.tip = material('#254d95',.28)
   oval(group,group.tip,.059,0,0,.079,.054,.054)
@@ -48,7 +48,7 @@ function brush() {
 
 export function loop() {
   const group = new T.Group()
-  shaft(group,material('#93532e'),.37,1.22,.079,.068)
+  shaft(group,material('#5d4e3d'),.37,1.22,.079,.068)
   const steel = material('#dad6c5',.23,.7)
   shaft(group,steel,.26,.42,.054,.079)
   const wire = new T.CatmullRomCurve3([[.32,-.028],[.10,-.105],[0,-.06],[0,.06],[.10,.105],[.32,.028]].map(([x,y])=>new T.Vector3(x,y,0)))
