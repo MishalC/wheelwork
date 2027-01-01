@@ -81,7 +81,9 @@ Create or P changes the brush between Band, Wave, Diamonds and Checks. D-pad lef
 
 The motor starts at 45 RPM. Adjust it from 0 to 150 RPM and watch the actual speed as the wheel accelerates or coasts. Heavier pieces take longer to respond. The wheel must turn to center, open or pull the clay. Other tools work at rest. Spinning spreads their action over more clay. Gravity still acts after it stops.
 
-Hand moisture and clay wetness are separate. A splash lubricates your hands. Repeated splashes soften the clay and can weaken the walls. Watch the condition below Wet hands and the red warning ring. When the clay is unstable, slow down, switch to Rib and press a trigger to take off excess water. Narrow a thin area with L2. Undo gives an unstable piece four seconds to recover before it can start sagging again.
+Hand moisture and clay wetness are separate. The blue fill on Wet hands shows lubrication. Below 25%, the button turns amber and dry fingers start to drag. A pale matte band marks dry contact on the wheel. Wet contact leaves a darker glossy trail. These marks fade over a few seconds and do not change paint or saved designs.
+
+Press L1 (L3 while using independent hands), Space or Wet hands to refill. A splash adds 3.5 percentage points of clay wetness with completely dry hands, rising to 14 points at 60% hand moisture or above. Repeated splashes soften the clay and can weaken the walls. Watch the condition below Wet hands and the red warning ring. When the clay is unstable, slow down, switch to Rib and press a trigger to take off excess water. Narrow a thin area with L2. Undo gives an unstable piece four seconds to recover before it can start sagging again.
 
 High pressure held in one place makes the wall lean and fold. Release when the ring goes red or move along the wall. A severely slumped wall, a fold or a breakthrough ends the throw. Use Square or Z to undo, or Triangle or R to start over.
 

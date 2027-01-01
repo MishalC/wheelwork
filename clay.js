@@ -388,7 +388,8 @@ export class Clay {
   // Inputs are normalized analog pressures and signed upward stick travel.
   step(dt, left, right, lift, tool = 'Hands', pigment, moisture = .6, hands, pair) {
     if (this.failure) return false
-    const slip = (.7 + .5 * moisture) / Math.sqrt(this.scale)
+    const drag=tool==='Hands' ? .35*clamp(1-moisture/.25,0,1)**2 : 0
+    const slip = (.7 + .5 * moisture-drag) / Math.sqrt(this.scale)
     if (this.open < 1) {
       if (!right) return false
       this.open = Math.min(1, this.open + dt * right * .82 * slip)

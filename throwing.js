@@ -60,12 +60,12 @@ export class Throwing {
   }
 
   wet() {
+    // Dry hands retain more of the splash. Repeated dips shed excess water.
+    const runoff=.035+.105*Math.min(1,this.moisture/.6)
     this.moisture = 1
-    // The first splash lubricates the hands. Repeated additions can
-    // saturate the clay even when the player isn't applying pressure.
     if (this.clay.water < 1) {
       this.remember(new Clay(this.clay))
-      this.clay.water = Math.min(1, this.clay.water + .14)
+      this.clay.water = Math.min(1, this.clay.water + runoff)
     }
   }
 

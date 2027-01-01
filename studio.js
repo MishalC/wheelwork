@@ -1,3 +1,4 @@
+import { wheelFinish } from './moisture.js'
 import { cabinet } from './shelves.js'
 import { ghost } from './ghost.js'
 import { lidProfile, lidFit } from './lid.js'
@@ -376,6 +377,7 @@ export function studio(clay) {
     edges.add(edge)
   }
   scene.add(edges)
+  const film=wheelFinish(pot.mesh,clay.profile.length)
   const guide = new T.Mesh(new T.TorusGeometry(1, .006, 8, 128),
     new T.MeshBasicMaterial({ color: '#ffda8f' }))
   guide.rotation.x = -Math.PI/2
@@ -632,7 +634,7 @@ export function studio(clay) {
       wheel.userData.contactShadow.scale.setScalar(scale)
       wheel.userData.contactShadow.position.x = scale*clay.ringOffset(0)
       height = T.MathUtils.damp(height, clay.height * scale, 9, dt)
-      pot.mesh.material.roughness = .61 - .3 * moisture - .16 * (clay.water - .4)
+      film(clay,paused?0:dt,moisture,cut?0:pressure,cut?null:hands,contacts,clay.open<1?'Hands':tool)
       const framing=Math.max(height,lessonHeight)
       const t = T.MathUtils.clamp((framing - 1) / 1.8, 0, 1)
       const trim = cut?.trim
@@ -659,7 +661,7 @@ export function studio(clay) {
       insideGuide.scale.set(inner, inner, 1)
       axis.visible = clay.open === 0 || !!clay.mountOffset
       axis.position.y = (clay.height+.02)*scale
-      guide.material.color.set(clay.open===0 && !clay.eccentricity ? '#8dffb3' : warning ? '#ff6847' : pressure ? '#fff5d6' : '#ffcf78')
+      guide.material.color.set(clay.open===0 && !clay.eccentricity ? '#8dffb3' : warning ? '#ff6847' : moisture<.25 ? '#ff942d' : moisture>.74 ? '#82e9f6' : pressure ? '#fff5d6' : '#ffcf78')
       const hover = clay.open===0 ? .12*scale : .035*scale
       tips[0].position.set(dx-ring-hover*(1-input.left),guide.position.y,dz)
       tips[1].position.set(dx+ring+hover*(1-input.right),guide.position.y,dz)

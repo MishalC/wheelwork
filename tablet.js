@@ -96,7 +96,7 @@ export function tablet(ui,game) {
       const action=game.tool==='Brush' ? 'paint' : game.tool==='Carve' ? 'carve' : 'shape'
       return 'Trace the clay to '+action+'. '+(game.wheel.target ? 'Stop the wheel for freehand work.' : 'Tap Start for a continuous band.')
     }
-    if (game.moisture<.16) return 'Tap Wet hands for a smoother pull.'
+    if (game.moisture<.25) return 'Dry hands leave pale drag marks. Tap Rewet.'
     if (game.hands && Math.abs(game.hands.inside-game.hands.outside)>.12) return 'Slide one thumb up or down to align the rings. Lift both together.'
     return 'Drag up on the wall to pull. Slide sideways to shape, or use both thumb pads.'
   }

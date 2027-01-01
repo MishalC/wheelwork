@@ -100,7 +100,7 @@ export function lessonBook(ui,start) {
     update(game,pad,touch,paired,overlay) {
       const c=game.clay
       if (!active || c.form!=='Lump' || c.fixedSection || c.failure || game.tool!=='Hands' ||
-          game.risk>1 || game.stress>.5 || !game.wheel.target || c.water>.66 || game.moisture<.16 ||
+          game.risk>1 || game.stress>.5 || !game.wheel.target || c.water>.66 || game.moisture<.25 ||
           c.open===1 && c.contact.gauge*c.scale<.05) return
       let [title,hint]=guide(c,active)
       const match=overlay?.match

@@ -390,7 +390,6 @@ function showState(pad, input, contacts) {
       (pad ? 'R2 cuts grooves. L2 cuts channels.' : 'D cuts grooves. A cuts channels.')
     hint = technique + (angle < 65 ? ' Raise the camera to 65° to see the whole pot.' : ' Lower the camera below 65° for a cutaway.')
   }
-  if (game.moisture < .16 && !brush && !rib && !carve) hint = (pad ? 'Press L1' : 'Press Space') + ' to wet your hands for a smoother pull.'
   if (!opening && (brush || rib || carve || clay.form !== 'Lump')) {
     label(ui.stage, clay.form === 'Lump' ? 'Free throw' : clay.form)
     label(ui.title, brush ? 'Paint patterns' : carve ? 'Carve the wall' : rib ? 'Shape with rib' : 'Shape the ' + clay.form.toLowerCase())
@@ -459,6 +458,10 @@ function showState(pad, input, contacts) {
     else if (!stopped && !danger && game.stress<.5 && !contacts?.left.thin && !contacts?.right.thin)
       hint=pad ? 'Shape the wall, then press ○ to save or flip for trimming.' : 'Drag to shape. Choose Trim & save to finish.'
   }
+  if (game.moisture<.25 && game.tool==='Hands' && !danger && !clay.failure && !stopped &&
+      !clay.mountOffset && game.stress<.5 && clay.water<.67 && (opening || gauge*clay.scale>=.05) &&
+      !contacts?.left.thin && !contacts?.right.thin)
+    hint='Dry hands leave pale drag marks. '+(pad ? (dual()?'Press L3':'Press L1') : 'Press Space')+' to wet them.'
   if (!touch.enabled) label(ui.hint, hint)
   label(ui.saturation, Math.round(clay.water * 100) + '%')
   const uneven = clay.eccentricity > 0 && game.condition === 'Stable'
@@ -467,7 +470,12 @@ function showState(pad, input, contacts) {
   label(ui.rpm, Math.round(rpm) + ' RPM')
   if (+ui.speed.value !== Math.round(target)) ui.speed.value = Math.round(target)
   label(ui.powerAction, stopped ? 'Start' : 'Stop')
-  label(ui.water, Math.round(game.moisture * 100) + '%')
+  const dry=game.moisture<.25
+  const fill=Math.round(game.moisture*100)+'%'
+  if (ui.wet.dataset.dry!==String(dry)) ui.wet.dataset.dry=String(dry)
+  if (ui.water.textContent!==fill) ui.wet.style.setProperty('--fill',fill)
+  label(ui.wetLabel,dry ? 'Dry · Rewet' : 'Wet hands')
+  label(ui.water,fill)
   label(ui.degrees, Math.round(angle) + '°')
   if (+ui.camera.value !== Math.round(angle)) ui.camera.value = Math.round(angle)
   if (ui.form.value !== clay.form) ui.form.value = clay.form
