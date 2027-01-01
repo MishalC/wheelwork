@@ -30,7 +30,7 @@
       <h1 id="title">Open the center</h1>
       <p id="hint"></p>
       <div id="tools" role="group" aria-label="Tool">
-        <button>Hands</button><button>Rib</button><button>Brush</button><button>Carve</button>
+        <button>Hands</button><button>Rib</button><button>Brush</button><button>Carve</button><button id="moreTools" title="Techniques &amp; recovery · M or L1 + Create">More</button>
       </div>
       <div id="surface" hidden>
         <button id="side">Outside</button>
@@ -158,6 +158,24 @@
     <small>Floor at tool</small>
     <div class="measurement" id="floorGauge"></div>
   </section>
+  <dialog id="methods" aria-labelledby="methodTitle">
+    <form method="dialog"><button id="leaveMethods">○ Back</button></form>
+    <small>At the wheel · M or L1 + Create</small>
+    <h2 id="methodTitle">Techniques &amp; recovery</h2>
+    <div id="techniques">
+      <button data-method="Pinch">Pinch pot<small>Work without power</small></button>
+      <button data-method="Stamp">Stamp<small>Circle or diamond</small></button>
+      <button data-method="Chatter">Chatter<small>Rhythmic cuts</small></button>
+      <button data-method="Sgraffito">Sgraffito<small>Coat and scratch</small></button>
+      <button data-method="Marble">Marble<small>Fold in cream clay</small></button>
+    </div>
+    <h3>Reclaim · <span id="stock"></span></h3>
+    <p id="recoverNote"></p>
+    <button id="recoverCut"></button>
+    <button id="processClay"></button>
+    <button id="reuseClay">Replace with reclaimed lump · 500 g min</button>
+    <p>D-pad to choose · × to apply · ○ to return</p>
+  </dialog>
   <dialog id="bowl" aria-labelledby="waterTitle">
     <form method="dialog"><button aria-label="Return to wheel">○ Back</button></form>
     <small>At the wheel</small>
@@ -243,7 +261,7 @@
         <tr><td>Color / starting shape</td><td>D-pad ↔ / ↕</td><td>Swatches / menu</td></tr>
         <tr><td>Lighter / heavier</td><td>L3 / R3</td><td>Clay menu</td></tr>
         <tr><td>Inside / outside</td><td>Options</td><td>I</td></tr>
-        <tr><td>Brush pattern</td><td>Create</td><td>P</td></tr>
+        <tr><td>Brush tip / pattern</td><td>Create</td><td>P</td></tr>
         <tr><td>Wheel speed</td><td>Right stick ↔</td><td>← / →</td></tr>
         <tr><td>Stop / resume wheel</td><td>Cross (×)</td><td>X</td></tr>
         <tr><td>Camera angle</td><td>Right stick ↕</td><td>↑ / ↓</td></tr>
@@ -261,8 +279,10 @@
       </tbody>
     </table>
     <p>Release the triggers and move back down for another pass. With a mouse, hold on the lump to open it, then drag up to pull or sideways to shape.</p>
+    <small>Techniques &amp; recovery</small>
+    <p>Open More with L1 + Create or M. Use the D-pad and × to choose. Press ○ after a tear to recover. Turn with the left stick or Q/E to inspect. Trim below the tear if there is room, or crush, soak and knead the failed piece. Kneading clears wheel undo.</p>
     <small>Surface tools</small>
-    <p>Use Options or I to switch sides with Rib, Brush or Carve. The camera tilts up for the inside. Press Create or P to change the brush pattern. The rib straightens a broad span. A loop tool cuts a narrow groove with R2 or a wide channel with L2.</p>
+    <p>Use Options or I to switch sides with Rib, Brush or Carve. The camera tilts up for the inside. Press Create or P for Round, Fine, Wash and patterned brushes. The rib straightens a broad span. A loop tool cuts a narrow groove with R2 or a wide channel with L2.</p>
     <small>Wall stability</small>
     <p>Lingering with hard pressure can fold a wall. Thin walls, excess water and high RPM can buckle the clay. Slow the wheel and use the rib to shed water. Stopping the wheel stops throwing, but gravity still acts. Undo gives you time to recover.</p>
   </dialog>
@@ -303,11 +323,12 @@
   </dialog>
   <dialog id="lidWheel" aria-labelledby="lidTitle">
     <form method="dialog"><button aria-label="Leave lid wheel">✕</button></form>
-    <small>Teapot · Lid wheel</small>
+    <small>Jars &amp; teapots · Lid wheel</small>
     <h2 id="lidTitle">Throw a fitted lid</h2>
     <canvas id="lidPreview" width="720" height="350"></canvas>
     <p id="lidRead"></p>
     <button id="centerLid">Hold to center</button>
+    <button id="collar">↕ Straight collar</button>
     <div id="lidDimensions">
       <label>Collar Ø · L2 / R2<input type="range" id="lid_width" step=".1"><output></output></label>
       <label>Collar depth · R ↕<input type="range" id="lid_depth" min="2" max="20" step=".1"><output></output></label>

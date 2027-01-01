@@ -1,3 +1,4 @@
+import { remapInk } from './ink.js'
 import { Clay, floorHeight } from './clay.js'
 import { tau } from './surface.js'
 
@@ -110,6 +111,7 @@ export class Join extends Bond {
     for (const key of ['lean','strain','marks','paint','innerPaint','innerPattern','outerPattern','innerCut','outerCut']) {
       c[key]=bands.map(([piece,t])=>piece[key][Math.round(t)])
     }
+    if(a.ink || b.ink) c.ink=[...remapInk(a,0,64,0,mid),...remapInk(b,0,64,mid,64)]
     c.mean=outside.map(([r],i)=>(r+inside[i][0])/2)
     c.fixedSection=[...a.section.slice(0,6),...outside,...b.section.slice(71,90).map(([r,y])=>[r,y+shift]),...inside.reverse(),[0,floorHeight]]
     c.water=Math.min(1,(a.water+b.water)/2+.025)

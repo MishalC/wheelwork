@@ -77,7 +77,7 @@ Once the center is open, use R1 or T to cycle tools. With a tool selected, press
 | Brush | Erase | Apply the selected motif |
 | Carve | Cut a wide channel | Cut a narrow groove |
 
-Create or P changes the brush between Band, Wave, Diamonds and Checks. D-pad left/right selects a pigment. The brush, rib and carving tool act only where they touch. Hold still for a full revolution to work a complete band. Stop the wheel with Cross or X for freehand designs. Steer with the left stick or Q/E and W/S, or drag the mouse on the pot. Band gives a plain stroke. Each face keeps its own paint and cuts. Carving takes material away and can cut through. The weight selector represents the starting mass.
+Create or P cycles Round, Fine, Wash, Wave, Diamonds and Checks. The first three record smooth paths between samples. Fine draws details and Wash builds translucent layers. A pressure-sensitive pen or trigger controls stroke width. D-pad left/right selects a pigment. The brush, rib and carving tool act only where they touch. Hold still for a full revolution to work a complete band. Stop the wheel with Cross or X for freehand designs. Steer with the left stick or Q/E and W/S, or drag the mouse on the pot. Round gives a plain stroke. Each face keeps its own paint and cuts. Carving takes material away and can cut through. The weight selector represents the starting mass.
 
 ## Water bowl and studio sounds
 
@@ -92,13 +92,28 @@ Click, tap or press a keyboard key once to enable browser audio. Adjust wheel, c
 
 ## Wheel speed and wet clay
 
-The motor starts at 45 RPM. Adjust it from 0 to 150 RPM and watch the actual speed as the wheel accelerates or coasts. Heavier pieces take longer to respond. The wheel must turn to center, open or pull the clay. Other tools work at rest. Spinning spreads their action over more clay. Gravity still acts after it stops.
+The motor starts at 45 RPM. Adjust it from 0 to 150 RPM and watch the actual speed as the wheel accelerates or coasts. Heavier pieces take longer to respond. Spin to center, open and pull with Hands. Pinch pot also works without power. Other tools work at rest. Spinning spreads their action over more clay. Gravity still acts after it stops.
 
 Hand moisture and clay wetness are separate. The blue fill on Wet hands shows the drier hand. In two-hand mode, read each hand’s moisture beside its wall thickness. Each trigger dries its own hand according to pressure and wheel speed. Below 60% the pressed trigger gradually stiffens and its vibration gets rougher. Brief taps still warn of thin clay. A quick splash restores both hands. Turn Wheel down and Clay up in Controls to isolate contact feedback. Below 25%, the button turns amber and dry fingers start to drag. A pale matte band marks dry contact on the wheel. Wet contact leaves a darker glossy trail. These marks fade over a few seconds and do not change paint or saved designs.
 
 Press L1 (L3 while using independent hands), Space or Wet hands to refill. A splash adds 3.5 percentage points of clay wetness with completely dry hands, rising to 14 points at 60% hand moisture or above. Repeated splashes soften the clay and can weaken the walls. Watch the condition below Wet hands and the red warning ring. When the clay is unstable, slow down, switch to Rib and press a trigger to take off excess water. Narrow a thin area with L2. Undo gives an unstable piece four seconds to recover before it can start sagging again.
 
 High pressure held in one place makes the wall lean and fold. Release when the ring goes red or move along the wall. A severely slumped wall, a fold or a breakthrough ends the throw. Use Square or Z to undo, or Triangle or R to start over.
+
+## Techniques and recovery
+
+Select **More** with L1 + Create or M. Use the D-pad to choose and Cross to apply. R1 returns to Hands from a special tool.
+
+- **Pinch pot** stops the wheel. Squeeze L2 + R2 (A + D) to open a lump. Release, then pinch at different heights. Move the left stick sideways or use Q/E to turn it by hand.
+- **Stamp** uses L2 for a diamond or R2 for a circle. Squeeze for depth and release between impressions.
+- **Chatter** cuts with R2. L2 increases bounce rate and angles the cut. Higher RPM spreads the cuts apart.
+- **Sgraffito** lays colored slip with L2. Light R2 pressure scratches through the color. Deeper pressure cuts clay.
+- **Marble** folds cream-colored veins through the clay. Apply again to change the fold. Cuts reveal different layers.
+- **Lidded jars** use Throw lid on an unfired shelf piece. D-pad up/down cycles straight, tapered and beaded collars. Check clearance after glazing and firing.
+
+Stopped Hands dent a local patch. On a moving wheel, local marks travel with the clay while the main pull still raises rings. Repeated stretch weakens a patch. A rib pass firms it. If a wall tears, turn the left stick sideways, drag or press Q/E to inspect. Reloading the same tab keeps a failed piece and one undo when session storage is available.
+
+**Recover** (Circle or F) previews the grams you can keep by trimming below local damage. Low cuts, folds and slumps may leave too little to save. Undo restores the original tear and removes the loose offcut. Saving a wire cut or foot trim also collects shavings. Open More to crush, soak, then knead loose scraps or a failed wheel piece. The last step clears wheel undo and deposits the batch in this browser. Water never increases the gram count. Replace the current piece with reclaimed clay in 250 g increments, starting at 500 g. Shelf copies carry no loose scraps. Fired pieces cannot be reclaimed.
 
 ## Cutting and saving
 

@@ -64,6 +64,8 @@ export function modelingTools(scene) {
   return function place(clay,rotation,cut,tool,input,pigment,side,elevation,azimuth) {
     holder.visible = !cut && !clay.failure && clay.open===1 && tool!=='Hands'
     if (!holder.visible) return
+    if(tool==='Pinch') holder.visible=false
+    if(!(tool in implementsByName)) tool='Carve'
     const {r,y,gauge,offset} = clay.contact
     const scale = clay.scale
     const cosine = Math.cos(rotation), sine = Math.sin(rotation)

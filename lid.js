@@ -11,19 +11,21 @@ export function mouth(c,depth=0) {
   return Math.max(1,2*unit*radius)
 }
 
-export const validLid=l=>l && [['width',1,400],['depth',2,20],['rise',2,40],['knob',3,30]].every(
+export const validLid=l=>l && (l.collar===undefined || ['Straight','Taper','Bead'].includes(l.collar)) && [['width',1,400],['depth',2,20],['rise',2,40],['knob',3,30]].every(
   ([k,a,b])=>Number.isFinite(l[k]) && l[k]>=a && l[k]<=b)
 
 export function lidFit(c,recipe) {
   const l=c.lid
   const coats=recipe?.coats ?? 0
   // Bare seating surfaces, with a small allowance for glaze at both edges.
-  const gap=(mouth(c,l.depth)-l.width)*.9-.4*coats
+  const bead=l.collar==='Bead' ? 1.6 : 0
+  const relief=l.collar==='Taper' ? Math.min(2,mouth(c)-mouth(c,l.depth)) : 0
+  const gap=(mouth(c,l.depth)+relief-l.width-bead)*.9-.4*coats
   const overlap=(l.width+20-mouth(c))*.45
   const label=gap<0 ? 'Too tight' : overlap<=0 ? 'Too small' :
     gap>3 || l.depth<6 || overlap<2 ? 'Loose' : 'Seated'
   const limit=label==='Too tight' ? 17 : label==='Too small' ? 0 :
-    Math.min(89,Math.atan2(l.depth*.9,1+gap*.9)*180/Math.PI *
+    Math.min(89,Math.atan2(l.depth*.9+bead,1+gap*.9)*180/Math.PI *
       Math.min(1,overlap/3) * (1-.0025*(l.rise+l.knob)))
   return {gap,limit,label,text:label+' · '+Math.abs(gap).toFixed(1)+' mm '+(gap<0?'interference':'clearance')}
 }
@@ -31,8 +33,9 @@ export function lidFit(c,recipe) {
 // Cross section from the underside, around the locating ring, to the knob.
 export function lidProfile(l) {
   const r=l.width/2, h=l.rise, k=Math.min(r*.44,11)
+  const edge=Math.max(.45,r+(l.collar==='Bead' ? .8 : l.collar==='Taper' ? -1 : 0))
   return [[0,h],[r*.45,h*.8],[r*.8,h*.3],[Math.max(.1,r-4),0],
-    [Math.max(.1,r-4),-l.depth+1],[r-.3,-l.depth],[r,-l.depth+1],[r,0],
+    [Math.max(.1,r-4),-l.depth+1],[edge-.3,-l.depth],[edge,-l.depth+1],[r,-l.depth*.55],[r,0],
     [r+8,0],[r+10,2],[r+9,5],[r+3,6],[r*.8,6+h*.38],[r*.5,6+h*.8],
     [k*.7,h+6],[k*.6,h+6+l.knob*.55],[k,h+6+l.knob*.8],[k*.94,h+6+l.knob],[0,h+7+l.knob]]
 }
@@ -44,6 +47,8 @@ export function lidWheel(ui,view,save) {
   function reset() {
     const d=mouth(clay)
     l={width:Math.max(6,d*.68),depth:5,rise:15,knob:6}
+    l.collar='Straight'
+    ui.collar.textContent='↕ Straight collar'
     sliders[0].min=Math.max(4,d*.35)
     sliders[0].max=Math.min(400,d+24)
     offset=1
@@ -55,6 +60,10 @@ export function lidWheel(ui,view,save) {
   ui.centerLid.onpointerdown=e=>{center();ui.centerLid.setPointerCapture(e.pointerId)}
   ui.centerLid.onlostpointercapture=()=>held=false
   ui.centerLid.onclick=e=>{if(!e.detail) offset=0}
+  ui.collar.onclick=()=>{
+    l.collar={Straight:'Taper',Taper:'Bead',Bead:'Straight'}[l.collar]
+    ui.collar.textContent='↕ '+l.collar+' collar'
+  }
   ui.restartLid.onclick=reset
   ui.lidWheel.onclose=()=>{model.dispose();held=false}
   sliders.forEach((el,i)=>el.oninput=()=>l[fields[i]]=+el.value)
@@ -91,11 +100,11 @@ export function lidWheel(ui,view,save) {
         el.disabled=!!offset
         el.nextElementSibling.textContent=l[f].toFixed(1)
       })
-      const target=mouth(clay,l.depth)
+      const target=mouth(clay,l.depth)-(l.collar==='Bead'?1.6:0)
       ui.centerLid.hidden=!offset
       ui.saveLid.disabled=!!offset
       ui.lidRead.textContent=offset ? 'Match L2 + R2 or hold Center · '+Math.round(100-100*offset)+'%' :
-        'Neck Ø '+target.toFixed(1)+' mm · Aim for a collar 2–3 mm smaller before firing.'
+        'Effective Ø '+target.toFixed(1)+' mm · Aim for a collar 2–3 mm smaller before firing.'
       model.draw(l,offset,spin)
       return .6*Math.max(grip,left,right,Math.abs(depth),Math.abs(lift),Math.abs(across))
     }

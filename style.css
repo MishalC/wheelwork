@@ -679,3 +679,12 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 .tablet #waterBowl { bottom:32%; left:27% }
 @media (orientation:portrait) { .tablet #waterBowl { left:14%; bottom:45% } }
 @media(max-width:730px) { #bowl { width:min(360px,94vw); margin:auto } #waterBowl { bottom:22% } }
+#methods button:focus { outline:3px solid #b9582b; outline-offset:2px }
+#techniques:not([hidden]) { display:grid;grid-template-columns:1fr 1fr;gap:9px }
+#techniques button { border-radius:14px;text-align:left;display:block;padding:12px 14px }
+#techniques small { display:block;margin-top:4px;font-size:10px;letter-spacing:.06em }
+#methods > button { margin:4px 0 }
+#methods p { line-height:1.45 }
+#methods {max-height:90dvh;overflow:auto}
+#tools button {padding-inline:clamp(4px,.49vw,9px)}
+#methods [hidden] {display:none}

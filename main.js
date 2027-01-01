@@ -1,14 +1,15 @@
+import { workbench } from './recovery.js'
 import { workshopAudio } from './sound.js'
 import { waterStation } from './water.js'
 import { lessonBook } from './lessons.js'
 import { tablet, thumb } from './tablet.js'
-import { sector, radiusAt, handContacts } from './surface.js'
+import { sector, thicknessAt, handContacts } from './surface.js'
 import { finishing } from './finish.js'
 import { Throwing } from './throwing.js'
 import { studio } from './studio.js'
 import { initialOffset, Clay, shapes, patterns, pigments, maxMass } from './clay.js'
 import { frameMeter } from './rumble.js'
-import { watchRelease } from './updates.js'
+import { watchRelease, pack, restore } from './updates.js'
 import { analog, controls, controllerName, feedback, rightStick } from './controller.js'
 
 const game = new Throwing()
@@ -37,6 +38,12 @@ const dual = () => !game.clay.mountOffset && ui.twoHands.checked && game.tool===
 let drag = null
 let angle = 35
 const tools = ['Hands', 'Rib', 'Brush', 'Carve']
+const methods=workbench(ui,game,chooseTool)
+function openMethods() {
+  keys.clear()
+  drag=null
+  ui.moreTools.click()
+}
 const meter = frameMeter()
 const cycle = (list, current, delta = 1) => list[(list.indexOf(current) + list.length + delta) % list.length]
 for (const shape of shapes) ui.form.add(new Option(shape, shape))
@@ -66,7 +73,7 @@ ui.speed.oninput = () => game.wheel.set(Number(ui.speed.value))
 ui.power.onclick = () => game.wheel.toggle()
 ui.wet.onclick = wet
 ui.camera.oninput = () => { angle = Number(ui.camera.value) }
-for (const pattern of patterns) ui.pattern.add(new Option(pattern,pattern))
+for (const pattern of patterns) ui.pattern.add(new Option(pattern==='Band'?'Round':pattern,pattern))
 ui.pattern.onchange = () => {
   game.pattern = ui.pattern.value
   ui.pattern.blur()
@@ -78,7 +85,7 @@ function nextPattern() {
 }
 let outsideAngle = 35
 function switchSide() {
-  if (game.tool === 'Hands') return
+  if (game.tool === 'Hands' || game.tool==='Pinch') return
   game.stop()
   game.inside = !game.inside
   if (game.inside) outsideAngle = angle
@@ -88,20 +95,21 @@ function switchSide() {
 ui.side.onclick = switchSide
 function chooseTool(tool) {
   if (game.clay.mountOffset && tool!=='Hands') return
-  if (tool === 'Hands' && game.inside) switchSide()
+  if(tool==='Pinch') game.wheel.set(0)
+  if ((tool === 'Hands' || tool==='Pinch') && game.inside) switchSide()
   touch.clear()
   drag=null
   ui.altTool.setAttribute('aria-pressed','false')
-  ui.surface.hidden = tool === 'Hands'
+  ui.surface.hidden = tool === 'Hands' || tool==='Pinch'
   ui.pattern.hidden = tool !== 'Brush'
   ui.pattern.value = game.pattern
   ui.side.textContent = game.inside ? 'Inside' : 'Outside'
   game.stop()
   game.tool = tool
-  for (const btn of ui.tools.children) btn.setAttribute('aria-pressed', btn.textContent === tool)
+  for (const btn of ui.tools.children) btn.setAttribute('aria-pressed', btn===ui.moreTools ? !tools.includes(tool) : btn.textContent === tool)
   palette()
 }
-for (const btn of ui.tools.children) btn.onclick = () => chooseTool(btn.textContent)
+for (const btn of ui.tools.children) if(btn!==ui.moreTools) btn.onclick = () => chooseTool(btn.textContent)
 
 
 ui.undo.onclick = () => game.undo()
@@ -136,7 +144,8 @@ addEventListener('keydown', e => {
     if (['KeyS','ArrowUp','ArrowDown'].includes(e.code)) keys.add(e.code)
     return
   }
-  if (e.code === 'KeyF') { keys.clear(); finish.begin() }
+  if (e.code === 'KeyM' || e.code==='KeyF' && game.clay.failure) openMethods()
+  else if (e.code === 'KeyF') { keys.clear(); finish.begin() }
   else if (e.code === 'KeyB') openWater()
   else if (e.code === 'Space') { e.preventDefault(); wet() }
   else if (e.code === 'KeyX' && !game.clay.failure) game.wheel.toggle()
@@ -157,7 +166,9 @@ addEventListener('blur', () => {
 
 const { canvas } = view
 function traceBrush(e,hit=view.hit(e.clientX,e.clientY)) {
-  game.paintSample(drag.path,hit?.surface,touch.enabled ? touch.power() : 1,touch.enabled && touch.alt())
+  const pressure=e.pointerType==='pen' ? e.pressure || drag.pressure || .5 : touch.enabled ? touch.power() : 1
+  drag.pressure=pressure
+  game.paintSample(drag.path,hit?.surface,pressure,touch.enabled && touch.alt())
 }
 canvas.onpointerdown = e => {
   if (e.button!==0 || touch.active) return
@@ -175,6 +186,11 @@ canvas.onpointerdown = e => {
     const mode=w.trim ? w.trim.ready ? 'loop' : 'center' : 'wire'
     canvas.setPointerCapture(e.pointerId)
     drag={id:e.pointerId,mode,x:e.clientX,y:e.clientY,dx:0,dy:0,side:1}
+    return
+  }
+  if(game.clay.failure) {
+    canvas.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,mode:'inspect',x:e.clientX}
     return
   }
   const hit = view.hit(e.clientX, e.clientY)
@@ -203,6 +219,11 @@ canvas.onpointerdown = e => {
   drag = { id:e.pointerId,mode,center:clay.open===0 && clay.eccentricity>0, hand: clay.hand, x: e.clientX, y: e.clientY, dx: 0, dy: 0, side: hit.x < 0 ? -1 : 1, opening: clay.open < 1 }
 }
 canvas.onpointermove = e => {
+  if(drag?.mode==='inspect') {
+    game.wheel.angle+=(e.clientX-drag.x)*.012
+    drag.x=e.clientX
+    return
+  }
   if (!drag) return
   if (drag.second?.id===e.pointerId) {
     drag.second.dx=e.clientX-drag.second.x
@@ -229,6 +250,7 @@ document.addEventListener('click',e=>{
 },true)
 
 function mouseInput() {
+  if(drag.mode==='inspect') return {left:0,right:0,lift:0}
   if (drag.mode==='paint') return {left:0,right:0,lift:0}
   if (drag.mode==='wire') {
     return {left:1,right:1,lift:Math.max(-1,drag.dy/90)}
@@ -249,7 +271,7 @@ function mouseInput() {
     return {left:l.force,right:r.force,lift:(l.lift+r.lift)/2,pair:{inside:l.lift,outside:r.lift}}
   }
   if (drag.center) return { left:1, right:1, lift:0 }
-  if (drag.opening) return { left: 0, right: 1, lift: 0 }
+  if (drag.opening) return { left: game.tool==='Pinch'?1:0, right: 1, lift: 0 }
   if (game.tool !== 'Hands') {
     const clay = game.clay
     const hit=view.hit(drag.x+drag.dx*drag.side,drag.y-drag.dy)
@@ -285,6 +307,7 @@ const finish = finishing(ui, game, view, touch, sound, colors, () => body, (clay
     game.mountSplit(clay)
     game.clay.pieceName=name
   } else {
+    if(game.clay.scraps) clay.scraps=game.clay.scraps
     game.clay = clay
     game.clearFailure()
     game.grace = 4
@@ -302,7 +325,7 @@ for (const element of [ui.shelf, ui.finish, ui.newLump]) {
 }
 
 function palette() {
-  const brush = game.tool === 'Brush'
+  const brush = game.tool === 'Brush' || game.tool==='Sgraffito'
   ui.paletteLabel.textContent = brush ? 'Paint' : 'Clay body'
   ui.colors.replaceChildren()
   for (const [name, color] of Object.entries(brush ? pigments : colors)) {
@@ -358,17 +381,19 @@ function showControls(pad) {
   fields.forEach((id, i) => label(ui[id], labels[i]))
 }
 
+function localGauge() {
+  const c=game.clay
+  if(c.open<1) return .48
+  const angle=game.tool==='Hands' ? Math.PI/2 : game.inside ? Math.PI-game.azimuth : game.azimuth
+  return thicknessAt(c,Math.round(c.hand*64),sector(angle-game.wheel.angle))
+}
+
 function showState(pad, input, contacts) {
   const clay = game.clay
   const centering = clay.open === 0 && clay.eccentricity > 0
   const opening = clay.open < 1
   const stage = opening ? 1 : clay.height < 1.55 ? 2 : 3
-  let { gauge } = clay.contact
-  if (!opening && game.tool!=='Hands') {
-    const b=Math.round(clay.hand*64)
-    const a=sector((game.inside ? Math.PI-game.azimuth : game.azimuth)-game.wheel.angle)
-    gauge=radiusAt(clay,b,a,false)-radiusAt(clay,b,a,true)
-  }
+  const gauge=localGauge()
   const up = pad ? 'push the left stick up' : 'press W'
   const down = pad ? 'move the left stick down' : 'hold S'
   const both = pad ? 'L2 and R2' : 'A and D'
@@ -456,7 +481,7 @@ function showState(pad, input, contacts) {
     hint = 'Thin wall · Ease off ' + side + ' and move to thicker clay.'
   }
   if (clay.failure) {
-    label(ui.stage, 'Throw lost')
+    label(ui.stage, clay.damage ? 'Inspect damage' : 'Throw lost')
     label(ui.title, clay.failure)
     const reason = clay.failure === 'Slumped' ? 'The wall could no longer support its weight.' :
       clay.failure === 'Wall torn' ? 'The clay stretched too thin and tore.' :
@@ -478,6 +503,23 @@ function showState(pad, input, contacts) {
       !clay.mountOffset && game.stress<.5 && clay.water<.67 && (opening || gauge*clay.scale>=.05) &&
       !contacts?.left.thin && !contacts?.right.thin)
     hint='Dry hands leave pale drag marks. '+(pad ? (dual()?'Press L3':'Press L1') : 'Press Space')+' to wet them.'
+  const method={
+    Pinch:['Pinch pot','Squeeze both to open. Turn by hand with ← → on the left stick or Q/E. Pinch to thin.','Press','Expand'],
+    Stamp:['Stamp','Press once for each mark. L2 / A for diamond, R2 / D for circle.','Diamond','Circle'],
+    Chatter:['Chatter','R2 / D cuts. L2 / A speeds the bounce. Raise RPM to spread cuts apart.','Bounce','Cut'],
+    Sgraffito:['Sgraffito','L2 / A lays colored slip. R2 scratches through it. Press harder to cut clay.','Slip','Scratch']
+  }[game.tool]
+  if(!opening && stopped && game.tool==='Hands' && !danger && gauge*clay.scale>=.05 && !clay.mountOffset)
+    hint='Press to dent one spot. Turn the pot with the left stick or Q/E.'
+  if(method && !clay.failure && !danger && (!opening || game.tool==='Pinch')) {
+    label(ui.title,method[0])
+    hint=method[1]
+  }
+  if(brush && !opening && !danger) hint=pad ?
+    'Create changes brush. R2 paints, L2 erases. Steer with the left stick.' :
+    'Drag to paint. P changes brush. Hold A to erase at the brush tip.'
+  if(!opening && gauge*clay.scale<.03 && game.tool!=='Brush') hint='Tear risk · Release pressure here.'
+  if(clay.failure) hint='Turn with the left stick or Q/E to inspect. '+(pad?'○ Recover · □ Undo':'Recover to trim or reclaim · Z to undo')
   if (!touch.enabled) label(ui.hint, hint)
   label(ui.saturation, Math.round(clay.water * 100) + '%')
   const uneven = clay.eccentricity > 0 && game.condition === 'Stable'
@@ -508,8 +550,7 @@ function showState(pad, input, contacts) {
   label(ui.innerKey,clay.open===0 ? (pad ? 'L2 + R2' : 'A + D') : pad ? 'L2' : 'A')
   label(ui.innerAction, clay.open===0 ? 'Center' : opening ? 'Narrow' : brush ? 'Erase' : carve ? 'Channel' : rib ? 'Smooth' : 'Narrow')
   label(ui.height, (clay.actualHeight * clay.scale * 10).toFixed(1))
-  const variation = clay.wallVariation(gauge)
-  const thickness = gauge + variation*Math.cos(game.wheel.angle)
+  const thickness = gauge
   label(ui.detail, contacts ? 'Min. wall at hands' : centering ? 'Axis offset' : opening ? 'Opening' : 'Wall thickness')
   label(ui.value, contacts ? Math.min(contacts.left.mm,contacts.right.mm).toFixed(1) : centering ? (clay.eccentricity*clay.scale*100).toFixed(1) : opening ? String(Math.floor(clay.open * 100)) : (thickness * clay.scale * 100).toFixed(1))
   label(ui.unit, opening && !centering ? '%' : 'mm')
@@ -522,14 +563,19 @@ function showState(pad, input, contacts) {
     label(ui.innerAction,'Widen')
     label(ui.outerAction,'Narrow')
   }
+  if(method) {
+    label(ui.innerAction,method[2])
+    label(ui.outerAction,method[3])
+    ui.pullBinding.hidden=true
+  }
   ui.undo.disabled = !game.strokes.length
   if (clay.mountOffset) {
     label(ui.detail,'Mount offset')
     label(ui.value,(clay.mountOffset*clay.scale*100).toFixed(1))
   }
   for (const btn of ui.tools.children) btn.disabled=!!clay.mountOffset
-  label(ui.finishAction,clay.fixedSection ? 'Trim & save' : 'Cut & save')
-  ui.finish.disabled = opening || !!clay.failure || !!clay.mountOffset
+  label(ui.finishAction,clay.failure ? 'Recover' : clay.fixedSection ? 'Trim & save' : 'Cut & save')
+  ui.finish.disabled = opening || !!clay.mountOffset
   ui.power.disabled = ui.speed.disabled = ui.waterBowl.disabled = ui.wet.disabled = !!clay.failure
   ui.mass.disabled=!!clay.failure || !!clay.fixedSection
   ui.mass.parentElement.hidden=!!clay.fixedSection
@@ -552,12 +598,14 @@ function shortcuts(pad, dt, paused) {
   const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
   const tapped = i => down[i] && !held[i]
   if (paused || !pad || finish.wire) dipButton=null
-  if (document.hasFocus() && ui.bowl.open) {
+  if(document.hasFocus() && ui.methods.open) methods(tapped)
+  else if (document.hasFocus() && ui.bowl.open) {
     if (tapped(1)) ui.bowl.close()
   } else if (document.hasFocus() && ui.book.open) {
     book.shortcuts(tapped)
   } else if (document.hasFocus() && ui.lidWheel.open) {
     if (tapped(1)) ui.lidWheel.close()
+    else if(tapped(12)||tapped(13)) ui.collar.click()
     else if (tapped(2)) ui.restartLid.click()
     else if (tapped(0)) ui.saveLid.click()
   } else if (document.hasFocus() && ui.pouring.open) {
@@ -632,16 +680,18 @@ function shortcuts(pad, dt, paused) {
     keys.clear()
     drag = null
     if (finish.wire) finish.cancel()
+    else if(game.clay.failure) openMethods()
     else finish.begin()
   } else if (!paused && !finish.wire) {
-    if (tapped(8) && game.tool==='Hands') ui.learn.click()
+    if((tapped(8) && down[4]) || (tapped(4) && down[8])) { dipButton=null; openMethods() }
+    else if (tapped(8) && game.tool==='Hands') ui.learn.click()
     else if (tapped(8)) nextPattern()
     if ((tapped(9) && game.tool==='Hands') || tapped(17)) ui.shelf.click()
     else if (tapped(9)) switchSide()
     if (tapped(0) && !game.clay.failure) game.wheel.toggle()
     const paired=dual()
     const dip=paired ? 10 : 4
-    if (tapped(dip)) { dipButton=dip; dipTime=0 }
+    if (!ui.methods.open && tapped(dip)) { dipButton=dip; dipTime=0 }
     if (dipButton!==null) {
       if (!down[dipButton]) { dipButton=null; wet() }
       else if ((dipTime+=dt)>=.35) openWater()
@@ -680,6 +730,33 @@ if (saved) {
   view.color(colors[body])
   chooseTool(game.tool)
 }
+// A damaged piece can be inspected after a tab reload. Consume the
+// checkpoint on load so a kneaded batch cannot be restored a second time.
+const damageKey='bhoomi.damage.v1'
+try {
+  const checkpoint=sessionStorage.getItem(damageKey)
+  sessionStorage.removeItem(damageKey)
+  if(!saved && checkpoint) {
+    const state=JSON.parse(checkpoint)
+    const piece=restore(state.clay)
+    if(piece.failure && Object.hasOwn(colors,state.body)) {
+      game.clay=piece
+      game.wheel.rpm=game.wheel.target=0
+      game.wheel.angle=state.angle
+      if(state.before) game.remember(restore(state.before))
+      body=state.body
+      chooseTool('Hands')
+    }
+  }
+} catch { /* Storage is optional. */ }
+addEventListener('pagehide',e=>{
+  if(e.persisted || !game.clay.failure || finish.wire) return
+  try {
+    const before=game.strokes.at(-1)
+    sessionStorage.setItem(damageKey,JSON.stringify({clay:pack(game.clay),
+      angle:game.wheel.angle,body,before:before && pack(before)}))
+  } catch { /* Keep the wheel usable in private browsing. */ }
+})
 for (const action of ['pointerdown','keydown','input']) {
   addEventListener(action, () => { lastInput = performance.now() })
 }
@@ -717,19 +794,19 @@ view.animate(time => {
     if (finish.wire) finish.advance(dt, input, keys, pad)
     else game.step(dt, input)
   }
-  const pressure = game.clay.failure ? 0 : finish.wire ? finish.wire.tension : game.wheel.rpm > 0 || (game.clay.open===1 && game.tool!=='Hands') ? Math.max(input.left, input.right) : 0
+  const pressure = game.clay.failure ? 0 : finish.wire ? finish.wire.tension : game.wheel.rpm > 0 || game.clay.open===1 ? Math.max(input.left, input.right) : 0
   if (pressure || input.lift) lastInput = performance.now()
   showControls(pad)
   const contacts = input.pair && game.hands && !game.clay.failure && !finish.wire ?
     handContacts(game.clay,game.hands,game.wheel.angle,input,
-      game.wheel.rpm>0 && !game.waitForRelease && !game.openedWithRight) : null
+      !game.waitForRelease && !game.openedWithRight) : null
   // Paired hands sample separate wall heights. Classic mode shares the
   // wall measurement but each trigger still has its own pressure and drag.
   let feedbackHands=contacts
   if (!contacts && !paused && !finish.wire && !game.clay.failure && !game.clay.mountOffset &&
       (game.tool==='Hands' || game.clay.open<1)) {
     const active=pressure && !game.waitForRelease && !game.openedWithRight
-    const mm=game.clay.open<1 ? 48 : game.clay.contact.gauge*game.clay.scale*100
+    const mm=game.clay.open<1 ? 48 : localGauge()*game.clay.scale*100
     const sample=p=>({pressure:active ? p : 0,mm,thin:mm<5})
     feedbackHands={left:sample(input.left),right:sample(input.right)}
   }
@@ -748,7 +825,7 @@ view.animate(time => {
     view.adapt(fps)
   }
   const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture, game.wheel.angle, game.risk > 1 || game.stress > .5, finish.wire,
-    game.tool === 'Hands' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts,overlay?.height,waterAction)
+    game.tool === 'Hands' || game.tool==='Pinch' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts,overlay?.height,waterAction)
   const trim=finish.wire?.trim
   sound.frame({
     rpm:paused ? 0 : game.wheel.rpm,
@@ -763,7 +840,7 @@ view.animate(time => {
   finish.afterRender()
   vibrate(pad, time, {
     contacts:feedbackHands,
-    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
+    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : localGauge() * game.clay.scale,
     tool: ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right
   })

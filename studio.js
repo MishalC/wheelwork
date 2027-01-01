@@ -1,3 +1,4 @@
+import { inkMap } from './ink.js'
 import { wheelFinish } from './moisture.js'
 import { cabinet } from './shelves.js'
 import { ghost } from './ghost.js'
@@ -47,10 +48,34 @@ function clayMesh(piece) {
     return [Math.sin(a), Math.cos(a), Math.sin(3*a), Math.cos(5*a)]
   })
 
+  let painted
+  const customVein=new T.Color(0xf5deb8)
   const custom = new T.Color()
   const tint = new T.Color()
   const base = new T.Color()
   function update(profile, clay, body = '#b96140', finish, footOnly = false) {
+    if (clay?.ink || painted) footOnly=false
+    if (clay?.damage || torn) {
+      original ??= geometry.index.clone()
+      const idx=geometry.index.array
+      idx.set(original.array)
+      torn=!!clay?.damage
+      if(torn) {
+        const hit=clay.damage
+        for(let a=0;a<segments;a++) {
+          const d=Math.abs(a-hit.sector)
+          const x=Math.min(d,segments-d)
+          if(x>3) continue
+          for(let row=extraRings+6;row<=extraRings+154;row++) {
+            const b=bandIndex(row-extraRings)
+            if(Math.abs(b-hit.band)+x*1.25>4+(a%2)) continue
+            const k=6*(a*(count-1)+row)
+            idx.fill(0,k,k+6)
+          }
+        }
+      }
+      geometry.index.needsUpdate=true
+    }
     const glaze = finish && glazes[finish.glaze]
     const enamel = new T.Color(glaze ?? '#ffffff')
     const coats = finish?.coats ?? 0
@@ -93,7 +118,10 @@ function clayMesh(piece) {
         const wobble = j < 6 ? 0 : (wave * .006 + ripple * .003) * Math.min(1, y * 4)
         const a=i%segments
         const cell=cells?.[a]
-        const localRadius=cell && band>0 && band<64 ? radiusAt(clay,band,a,inward) : r
+        const localRadius=cell && band===64 ?
+          r+T.MathUtils.lerp(radiusAt(clay,64,a,false)-clay.section[70][0],
+            radiusAt(clay,64,a,true)-clay.section[90][0],(j-70)/20) :
+          cell && band>0 ? radiusAt(clay,band,a,inward) : r
         const radius = localRadius * (1 + wobble)
         const baseY = underside && row<extraRings+6 ?
           (row<=footSteps ? underside[a] : y+(underside[a]-clay.foot[footSteps])*(1-clay.section[j][1]/.16)) : y
@@ -103,9 +131,16 @@ function clayMesh(piece) {
         normal.setXYZ(k, sin * Math.cos(tilt), Math.sin(tilt), cos * Math.cos(tilt))
         const intensity = shade * (1 + .019 * ridges)
         let ink = motif(pattern?.[band],i,band) ? tint : base
-        if (cell) {
+        if (clay?.veins && j>=6 && !cell?.[Number(inward)] && !paint?.[band]) {
+          const theta=a*tau/segments
+          const depth=(cell?.[inward?3:2] ?? 0)+(inward ? .07 : 0)
+          const warp=clay.veins*Math.sin(3*theta+band*.12)+2*Math.cos(theta*5-band*.09)
+          const vein=Math.sin(band*.54+warp+depth*30)
+          if(vein>.48) ink=custom.copy(base).lerp(customVein,(vein-.48)*1.5/(1+layers))
+        }
+        if (cell && !(cell[6] & (1<<Number(inward)))) {
           const pigment=cell[Number(inward)]
-          ink=pigment ? custom.set(pigment) : base
+          ink=pigment ? custom.set(pigment) : clay?.veins ? ink : base
           if (pigment && glaze && layers) ink.lerp(enamel,Math.min(.42,layers*.14))
         }
         color.setXYZ(k, intensity*ink.r, intensity*ink.g, intensity*ink.b)
@@ -145,18 +180,23 @@ function clayMesh(piece) {
       const fissure = new T.TubeGeometry(new T.CatmullRomCurve3(path),path.length*3,.009,6,false)
       mesh.add(new T.Mesh(fissure,new T.MeshStandardMaterial({color:'#2b1917'})))
     }
+    if(clay?.ink?.length) {
+      painted ??= inkMap(T,grain,count,extraRings,segments)
+      painted.update(color,clay.ink,coats)
+      material.map=painted.map
+    } else material.map=grain
     position.needsUpdate = normal.needsUpdate = color.needsUpdate = true
     if (!footOnly) geometry.computeBoundingSphere()
   }
+  let original, torn=false
   update(section)
-  let original
   function fitParts(c,body,finish) {
     for(const child of [...mesh.children]) if (child.userData.fitting) {
       mesh.remove(child)
       child.geometry.dispose()
       child.material.dispose()
     }
-    if(original) {
+    if(original && !torn) {
       geometry.index.array.set(original.array)
       geometry.index.needsUpdate=true
     }
@@ -181,6 +221,8 @@ function clayMesh(piece) {
     }
   }
   function dispose() {
+    if(painted && material.map!==painted.map) painted.map.dispose()
+    if(material.map!==grain) grain.dispose()
     mesh.traverse(child=>{
       child.geometry.dispose()
       child.material.map?.dispose()

@@ -1,3 +1,4 @@
+import { remapInk } from './ink.js'
 import { Clay, floorHeight } from './clay.js'
 
 // Cut the actual deformed profile. Resample the two wall runs independently
@@ -31,6 +32,8 @@ export function splitBody(source, height) {
     for (const key of ['lean','mean','strain','marks','paint','innerPaint','innerPattern','outerPattern','innerCut','outerCut']) {
       c[key]=bands.map(b=>source[key][Math.round(b)])
     }
+    if(source.ink) c.ink=remapInk(source,upper?split:0,upper?64:split,0,64)
+    delete c.scraps
     c.section=[...base,...outside,...lip,...inside.reverse(),[0,floorHeight]]
     c.fixedSection=c.section
     c.height=Math.max(...c.section.map(p=>p[1]))

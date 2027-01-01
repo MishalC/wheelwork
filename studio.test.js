@@ -56,11 +56,15 @@ test('local paint stays on the wall during reshaping, undo, update and reset', (
   game.tool = 'Hands'
   game.step(.04,{...idle,left:1})
   game.step(.03,idle)
-  assert.deepEqual(game.clay.marks,painted)
+  const dented=game.clay.marks.slice()
+  assert.notDeepEqual(dented,painted)
+  assert.ok(dented[35].some(cell=>cell?.[0]===pigments.Jade))
   assert.deepEqual(restore(JSON.parse(JSON.stringify(game.clay))),game.clay)
   game.tool = 'Brush'
   game.step(.02,{...idle,left:1})
   assert.ok(game.clay.marks.every(row=>!row || row.every(cell=>!cell?.[0])))
+  game.undo()
+  assert.deepEqual(game.clay.marks,dented)
   game.undo()
   assert.deepEqual(game.clay.marks,painted)
   game.reset()

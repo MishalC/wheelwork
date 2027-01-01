@@ -119,7 +119,7 @@ export function workshopAudio(ui) {
           p*(.19+.14*wet)*(.65+.35*wobble)*Math.min(1.35,spin+.35*motion))
       }
       const trim=tool==='Trim'
-      play(scrape,water?650:trim?1650:2550,water?.16:trim||tool==='Carve'?pressure*(.11+.06*spin):0)
+      play(scrape,water?650:trim?1650:2550,water?.16:trim||['Carve','Chatter','Sgraffito'].includes(tool)?pressure*(.11+.06*spin):0)
       const cooling=phase==='Cooling'
       play(air,310,phase&&!cooling?.12:0)
       if(t>nextTick && (phase || trim&&pressure)) {

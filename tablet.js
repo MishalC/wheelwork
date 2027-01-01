@@ -86,12 +86,17 @@ export function tablet(ui,game) {
   function hint() {
     const c=game.clay
     if (c.mountOffset) return 'Hold the pot or both pads evenly until centered. Lift to begin shaping.'
-    if (c.failure) return 'Tap Undo to recover the last stroke, or Reset for fresh clay.'
+    if (c.failure) return 'Drag to inspect. Tap Recover to trim or reclaim, or Undo to restore.'
+    if (game.tool==='Pinch') return c.open<1 ? 'Use both thumb pads together to open the clay.' : 'Drag to press the wall. Use the pressure slider for gentle pinches.'
+    if (game.tool==='Stamp') return 'Tap once per stamp. Choose Diamond or leave it off for a circle.'
+    if (game.tool==='Sgraffito') return 'Turn Slip on to coat the pot. Turn it off to scratch through.'
+    if (game.tool==='Chatter') return 'Spin the pot and hold to cut. Adjust RPM to vary the spacing.'
     if (game.buckle || game.stress>.5) return 'Ease off and tap Undo if the wall starts to fold.'
     if (game.risk>1) return 'Slow the wheel. Use the rib to remove excess water.'
-    if (!game.wheel.target && (game.tool==='Hands'||c.open<1)) return 'Tap Start to spin the wheel and work the clay.'
+    if (!game.wheel.target && c.open<1 && game.tool!=='Pinch') return 'Tap Start to spin the wheel and work the clay.'
     if (!c.open && c.eccentricity) return 'Hold the lump or both pads to steady it. Match the pressure on each side.'
     if (c.open<1) return 'Lift your fingers, then hold the center of the lump to open a well.'
+    if (game.tool==='Hands' && !game.wheel.rpm) return 'Use a thumb pad to dent the stopped wall. Start the wheel to pull.'
     if (game.tool!=='Hands') {
       const action=game.tool==='Brush' ? 'paint' : game.tool==='Carve' ? 'carve' : 'shape'
       return 'Trace the clay to '+action+'. '+(game.wheel.target ? 'Stop the wheel for freehand work.' : 'Tap Start for a continuous band.')
@@ -109,7 +114,7 @@ export function tablet(ui,game) {
     if ((paused || hidePads) && fingers.size) clear()
     if (ui.touchTools.hidden!==hands) ui.touchTools.hidden=hands
     if (wire) return
-    label(ui.altTool,({Brush:'Erase',Rib:'Smooth',Carve:'Wide cut'})[game.tool] ?? '')
+    label(ui.altTool,({Brush:'Erase',Rib:'Smooth',Carve:'Wide cut',Sgraffito:'Slip',Chatter:'Bounce',Stamp:'Diamond',Pinch:'Press'})[game.tool] ?? '')
     label(ui.insideAction, game.clay.open<1 ? 'Steady' : 'Widen')
     label(ui.outsideAction,game.clay.open<1 ? 'Open' : 'Narrow')
     label(ui.leftLabel,'L')

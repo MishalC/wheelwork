@@ -1,4 +1,4 @@
-import { sectors, radiusAt } from './surface.js'
+import { sectors, radiusAt, thicknessAt } from './surface.js'
 // One scene unit is 10 cm. Work in a radial section of the spinning vessel.
 export const initialOffset = .21
 const N = 64
@@ -131,7 +131,7 @@ const density = 1.8
 export const referenceMass = form => density * (volume(base) + wallVolume * forms[form].scale)
 export const maxMass = form => Math.min(5, Math.floor(referenceMass(form) * (1.68 / 1.46) ** 3 * 4) / 4)
 export const shapes = Object.keys(forms)
-export const patterns = ['Band', 'Wave', 'Diamonds', 'Checks']
+export const patterns = ['Band', 'Fine', 'Wash', 'Wave', 'Diamonds', 'Checks']
 export const pigments = {
   Cobalt: '#254d95', Chalk: '#fff5d6', Jade: '#20796c', Ochre: '#e7a23e', Plum: '#833952', Ink: '#292732'
 }
@@ -145,7 +145,7 @@ function wallLoss(c) {
   const prior=losses.get(c)
   if (prior?.marks===c.marks && prior.section===c.section) return prior.value
   let value=0
-  if (c.maxCuts.some(Boolean)) {
+  if (c.marks.some(row=>row?.some(cell=>cell && (cell[2] || cell[3])))) {
     const section=c.section.map(point=>point.slice())
     const original=volume(section)
     for (let a=0;a<sectors;a++) {
@@ -196,6 +196,10 @@ export class Clay {
     this.innerPattern = state?.innerPattern.slice() ?? indices.map(() => 'Band')
     this.outerCut = state?.outerCut.slice() ?? indices.map(() => 0)
     this.innerCut = state?.innerCut.slice() ?? indices.map(() => 0)
+    if (state?.ink) this.ink=state.ink
+    if (state?.veins) this.veins=state.veins
+    if (state?.damage) this.damage={...state.damage}
+    if (state?.scraps) this.scraps=state.scraps
     this.failure = state?.failure ?? ''
     this.open = state?.open ?? 0
     this.hand = state?.hand ?? 0
@@ -245,13 +249,17 @@ export class Clay {
   checkCuts() {
     this.maxCuts = this.marks.map((row,b)=>{
       if (!row) return 0
+      const nominal=this.section[6+b][0]-this.section[154-b][0]
       let worst=0
       for (let a=0;a<sectors;a++) {
         const cell=row[a]
-        if (!cell || !(cell[2]+cell[3])) continue
-        const gauge=radiusAt(this,b,a,false)-radiusAt(this,b,a,true)
-        if (gauge-this.wallVariation(gauge)<.006) this.failure='Cut through'
-        worst=Math.max(worst,cell[2]+cell[3])
+        if (!cell || !(cell[2]+cell[3] || cell[4])) continue
+        const gauge=thicknessAt(this,b,a)
+        if (gauge<.006 && !this.failure) {
+          this.failure=cell[2]+cell[3] ? 'Cut through' : 'Wall torn'
+          this.damage={band:b,sector:a}
+        }
+        worst=Math.max(worst,nominal-this.wallVariation(nominal)-gauge)
       }
       return worst
     })
@@ -318,8 +326,8 @@ export class Clay {
   }
 
   wallMM(i,local=true) {
-    const gauge=this.section[start+i][0]-this.section[154-i][0]-(local ? this.maxCuts[i] : 0)
-    return (gauge-this.wallVariation(gauge))*100*this.scale
+    const gauge=this.section[start+i][0]-this.section[154-i][0]
+    return (gauge-this.wallVariation(gauge)-(local ? this.maxCuts[i] : 0))*100*this.scale
   }
 
   // Estimate vertical compression from the volume carried above each ring
@@ -386,7 +394,7 @@ export class Clay {
   }
 
   // Inputs are normalized analog pressures and signed upward stick travel.
-  step(dt, left, right, lift, tool = 'Hands', pigment, moisture = .6, hands, pair) {
+  step(dt, left, right, lift, tool = 'Hands', pigment, moisture = .6, hands, pair, contactSector=28) {
     if (this.failure) return false
     const drag=tool==='Hands' ? .35*clamp(1-moisture/.25,0,1)**2 : 0
     const slip = (.7 + .5 * moisture-drag) / Math.sqrt(this.scale)
@@ -441,9 +449,10 @@ export class Clay {
       const brush = Math.exp(-.5 * ((u - hand) / width) ** 2) * anchor
       // Logarithmic strain accumulates with distance travelled, not time
       // spent holding the triggers. Roll off as the wall becomes fragile.
-      const mm=this.wallMM(i)
+      const mm=thicknessAt(this,i,contactSector)*100*this.scale
       const give=.16+.84*smooth(clamp((mm-1.5)/6.5,0,1))
-      const stretch=.32*pull*brush*give/width
+      const history=this.marks[i]?.[contactSector]?.[5] ?? 0
+      const stretch=.32*pull*brush*give*(1+.4*history)/width
       this.strain[i]+=stretch
       if (mm<3) this.lean[i]=Math.min(.16,this.lean[i]+stretch*(3-mm)*.12)
       let force=shape*brush
@@ -456,7 +465,12 @@ export class Clay {
     this.applyRadius(next, dt)
     const tear=1.25+.25*pressure+.8*(this.water-.4)
     for (let i=1;i<=N && !this.failure;i++) {
-      if (Math.abs(i/N-hand)<2*width && this.wallMM(i)<tear) {
+      if (Math.abs(i/N-hand)>=2*width) continue
+      const a=contactSector
+      const mm=thicknessAt(this,i,a)*100*this.scale
+      const fatigue=Math.max(0,(this.marks[i]?.[a]?.[5] ?? 0))
+      if (mm<tear*(1+.4*fatigue)) {
+        this.damage={band:i,sector:a}
         this.failure='Wall torn'
         this.hand=i/N
       }

@@ -124,7 +124,7 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
   }
   ui.splitLevel.oninput=()=>{ if (!wire.locked) wire.level=ui.splitLevel.valueAsNumber/100 }
   ui.lockHeight.onclick = () => wire.lock(game.wheel.rpm)
-  ui.finish.onclick = begin
+  ui.finish.onclick = () => game.clay.failure ? ui.moreTools.click() : begin()
   ui.cancelCut.onclick = cancel
   ui.pullWire.onpointerdown = e => {
     ui.pullWire.setPointerCapture(e.pointerId)
@@ -239,6 +239,8 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
     if (game.clay.fixedSection && !wire.trimmed) ui.pieceName.value=(game.clay.pieceName || 'Split piece').slice(0,39)+' · Reworked'
     ui.dimensions.textContent = wire.split ?
       'Lower · '+dimensions(wire.pair[0])+' / Upper · '+dimensions(wire.pair[1])+' including a new clay base. Glaze or export each separately.' : dimensions(game.clay)
+    const offcuts=wire.split ? 0 : Math.max(0,wire.original.grams-game.clay.grams)
+    if(offcuts) ui.dimensions.textContent+=' · '+offcuts+' g offcuts for reclaim'
     ui.saveError.textContent = ''
     ui.saveDialog.showModal()
     if (touch.enabled) (wire.split ? ui.saveAction.parentElement : ui.flipPot).focus()
@@ -609,7 +611,7 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
     preview.width=preview.height=320
     view.previewGlaze(piece,colors[body],null,20,preview)
     localStorage.setItem(prefix+Date.now(),JSON.stringify({
-      name:'Lidded teapot · '+body,body,clay:pack(piece),image:thumbnail(preview)
+      name:(piece.parts?.some(p=>p.kind==='Spout')?'Lidded teapot':'Lidded jar')+' · '+body,body,clay:pack(piece),image:thumbnail(preview)
     }))
     showShelf()
     ui.shelfStatus.textContent='Lid saved on a new copy. Glaze and fire it to check the fit.'
@@ -659,7 +661,7 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
           if (item.finish && item.finish.crack==null && clay.parts?.some(p=>p.kind==='Spout'))
             button('Pour test',()=>pour.open(clay,colors[item.body],item.finish)).dataset.pour='yes'
           if (!item.finish) {
-            if (clay.parts?.some(p=>p.kind==='Spout'))
+            if (!clay.failure)
               button(clay.lid?'Rethrow lid':'Throw lid',()=>lids.open(clay,colors[item.body],item.body)).dataset.lid='yes'
             const edit=button('Handle / spout',()=>bench.open(clay,item.body))
             edit.dataset.bench='yes'
@@ -716,7 +718,7 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
         const key=id+(wire.split ? '-'+i : '')
         const title=wire.split ? name+(i ? ' · Upper' : ' · Lower') : name
         localStorage.setItem(key,JSON.stringify({
-          name:title,body:getBody(),image:i ? ui.upperPreview.src : ui.preview.src,clay:pack(piece)
+          name:title,body:getBody(),image:i ? ui.upperPreview.src : ui.preview.src,clay:pack({...piece,scraps:0})
         }))
         written.push(key)
       })
@@ -724,6 +726,10 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
       for (const key of written) localStorage.removeItem(key)
       ui.saveError.textContent = 'Unable to save. Check available space and browser storage permissions.'
       return
+    }
+    if (!wire.split) {
+      const lost=Math.max(0,wire.original.grams-game.clay.grams)
+      if (lost) game.clay.scraps=(game.clay.scraps ?? 0)+lost
     }
     wire = null
     setMode(false)

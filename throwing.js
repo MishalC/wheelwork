@@ -1,4 +1,4 @@
-import { stroke } from './surface.js'
+import { stroke, sector, wrap, thicknessAt } from './surface.js'
 import { Clay, initialOffset } from './clay.js'
 import { Wheel, NORMAL_RPM } from './wheel.js'
 
@@ -13,6 +13,9 @@ export class Throwing {
   stress = 0
   stressBand = 0
   pigment = '#254d95'
+  stamp = null
+  bounce = 0
+  lastForce = 0
   sponge = 0
   handMoisture = {left:.6,right:.6}
   // The refill button follows the hand that needs attention first.
@@ -56,7 +59,9 @@ export class Throwing {
   mountSplit(piece) {
     this.stop()
     this.clearFailure()
+    const scraps=this.clay.scraps
     this.clay=new Clay(piece)
+    if(scraps) this.clay.scraps=scraps
     this.clay.mountOffset=.155
     this.clay.hand=.16
     this.clay.mean=this.clay.mean.map((_,i)=>(piece.section[6+i][0]+piece.section[154-i][0])/2)
@@ -93,6 +98,7 @@ export class Throwing {
     const previous = this.clay
     if (previous.failure && !this.wheel.target) this.wheel.toggle()
     this.clay = Clay.blank(form)
+    if(previous.scraps) this.clay.scraps=previous.scraps
     if (previous.form === form) this.clay.mass = previous.mass
     this.stop()
     this.clearFailure()
@@ -108,6 +114,8 @@ export class Throwing {
 
   stop() {
     this.hands=null
+    this.stamp=null
+    this.lastForce=0
     this.openingDelay = 0
     this.waitForRelease = this.pressing || this.openedWithRight
     this.pressing = false
@@ -215,6 +223,7 @@ export class Throwing {
     const initial = this.wheel.angle
     this.wheel.advance(dt, this.clay.mass)
     if (this.clay.failure) {
+      this.wheel.angle+=across*dt*1.9
       this.wheel.set(0)
       return false
     }
@@ -228,8 +237,14 @@ export class Throwing {
     if (left) this.openedWithRight = false
     const blocked = this.waitForRelease || this.openedWithRight
     const speed = this.wheel.rpm / NORMAL_RPM
-    const local = this.clay.open===1 && this.tool!=='Hands'
-    const work = blocked ? 0 : local ? 1 : Math.min(1.35, Math.sqrt(speed))
+    const stoppedHand=this.tool==='Hands' && !speed && this.clay.open===1
+    const pinch=this.tool==='Pinch'
+    const local = this.clay.open===1 && (this.tool!=='Hands' || stoppedHand)
+    const work = blocked ? 0 : local || pinch ? 1 : Math.min(1.35, Math.sqrt(speed))
+    if (pinch && this.clay.open<1) {
+      right=Math.min(left,right)
+      left=0
+    }
     if (this.clay.open === 0 && !blocked) {
       if (left) {
         // A steady pair of hands draws the spinning mass inward. Unequal
@@ -248,7 +263,7 @@ export class Throwing {
         }
         return false
       }
-      if (right && work) {
+      if (right && work && !pinch) {
         // Allow for staggered trigger presses and releases.
         this.openingDelay += dt
         if (this.openingDelay <= .20) return false
@@ -261,6 +276,7 @@ export class Throwing {
     const tool = opening ? 'Hands' : this.tool
     const pressure = work * (opening ? right : Math.max(left, right))
     const previous = pressure && !this.pressing ? new Clay(this.clay) : null
+    if (pinch && opening && pressure) this.clay.eccentricity=0
     const wet=this.handMoisture
     const l=tool==='Hands' && !opening ? l2*work : 0
     const r=tool==='Hands' ? r2*work : 0
@@ -272,27 +288,80 @@ export class Throwing {
     const gripMoisture=l+r ? (wet.left*l+wet.right*r)/(l+r) : this.moisture
 
     let changed = false
+    if (stoppedHand && this.hands) {
+      for (const side of ['inside','outside'])
+        this.hands[side]=Math.min(1,Math.max(0,this.hands[side]+pair[side]*dt*.62))
+      this.clay.hand=(this.hands.inside+this.hands.outside)/2
+      lift=0
+    }
     if (local) {
       const c=this.clay
-      const location = rotation=>({angle:(this.inside ? Math.PI-this.azimuth : this.azimuth)-rotation,band:c.hand*64})
+      const location = rotation=>({angle:(stoppedHand ? Math.PI/2 : this.inside ? Math.PI-this.azimuth : this.azimuth)-rotation,band:c.hand*64})
       const from=location(initial)
       if (point) {
         this.azimuth=point.angle
         c.hand=point.hand
       } else if (!blocked) {
-        if (across) this.azimuth=Math.max(-1.5,Math.min(1.5,this.azimuth+dt*across*1.6))
+        if (pinch || stoppedHand) this.wheel.angle+=across*dt*1.9
+        else if (across) this.azimuth=Math.max(-1.5,Math.min(1.5,this.azimuth+dt*across*1.6))
         c.hand=Math.max(0,Math.min(1,c.hand+dt*lift*.62/Math.sqrt(c.height)))
       }
       if (pressure) {
         const to=location(this.wheel.angle)
-        stroke(c,tool,this.inside,this.pigment,this.pattern,left,right,dt,point && !this.pressing ? to : from,to)
+        const start=point && !this.pressing ? to : from
+        const apply=(l,r,time,a,b)=>stroke(c,tool,this.inside,this.pigment,this.pattern,l,r,time,a,b)
+        if (tool==='Chatter') {
+          // Sample each bounce on its actual arc, even at low frame rates.
+          const rate=5+left*10
+          const end=this.bounce+dt*rate
+          for(let n=Math.ceil(this.bounce);n<end;n++) {
+            const t=(n-this.bounce)/(dt*rate)
+            const hit={angle:start.angle+wrap(to.angle-start.angle)*t,band:start.band+(to.band-start.band)*t}
+            if(right) apply(Math.min(left,right*.95),right,.07,hit,hit)
+          }
+          this.bounce=end
+        } else if (tool==='Stamp') {
+          // A real trigger ramps up from zero. Deepen the first impression
+          // at the original contact point until the player releases it.
+          if (!this.pressing || !this.stamp) this.stamp={hit:to,peak:0}
+          if (pressure>this.stamp.peak) {
+            this.stamp.peak=pressure
+            apply(left,right,dt,this.stamp.hit,this.stamp.hit)
+          }
+        } else if (stoppedHand && this.hands) {
+          for(const [h,l,r] of [[this.hands.inside,0,right],[this.hands.outside,left,0]])
+            if(l || r) apply(l,r,dt,{...start,band:h*64},{...to,band:h*64})
+        } else apply(left,right,dt,start,to)
+        if (stoppedHand || pinch) {
+          const b=Math.max(1,Math.round(c.hand*64)), a=sector(to.angle)
+          if (thicknessAt(c,b,a)*100*c.scale < 1.2+pressure*.6) {
+            c.failure='Wall torn'
+            c.damage={band:b,sector:a}
+          }
+        }
         changed=true
       }
     }
+    if (!local && !opening && pressure) {
+      const c=this.clay, band=c.hand*64
+      const jerk=Math.max(0,Math.abs(pressure-this.lastForce)-.55)
+      const deflect=jerk*(band>48 ? 1 : 0)+Math.abs(across)*dt*3
+      // The ring solver handles the average pull. A one-sided press also
+      // leaves a material-space impression along the actual contact arc.
+      const patch=dt*(right-left)*(.5+.5*Math.max(0,1-speed))
+      if (deflect || patch || lift>0 && left && right) {
+        const force=patch+Math.sign(right-left || across)*deflect
+        const squeeze=Math.min(left,right)*Math.max(0,lift)*dt
+        stroke(c,'Hands',false,null,null,squeeze+Math.max(0,-force),squeeze+Math.max(0,force),.10,
+          {angle:Math.PI/2-initial,band},{angle:Math.PI/2-this.wheel.angle,band})
+        changed=true
+      }
+    }
+    this.lastForce=pressure
     const steps = local ? 0 : Math.ceil(dt * 90)
     for (let i = 0; i < steps; i++) {
       changed = this.clay.step(dt / steps, left * work, right * work, blocked ? 0 : lift,
-        tool, this.pigment, gripMoisture, this.hands, pair) || changed
+        tool, this.pigment, gripMoisture, this.hands, pair,sector(Math.PI/2-initial-wrap(this.wheel.angle-initial)*(i+1)/steps)) || changed
       if (opening && this.clay.open === 1) break
     }
     if (changed && previous) this.remember(previous)
@@ -301,9 +370,8 @@ export class Throwing {
       this.pressing = false
     } else if (changed) this.pressing = true
 
-    if (changed && this.clay.failure==='Wall torn') this.collapse('Wall torn',this.clay.hand*64)
-    else if (this.clay.failure) this.wheel.set(0)
-    else if (!opening) this.loadWall(dt,left,right,lift,work)
+    if (this.clay.failure) this.wheel.set(0)
+    else if (!opening && !local) this.loadWall(dt,left,right,lift,work)
 
     // Gravity continues between strokes, including with the motor off.
     let moved = false

@@ -1,6 +1,6 @@
 # Bhoomi · Game design specification and roadmap
 
-**Status** Proposed direction for future development. The starting point is [59793cd](https://github.com/MishalC/wheelwork/commit/59793cd). See the [player guide](../README.md) for features available today. The first playable slice of Phase 1 is implemented. Later milestones are proposed. The order expresses priorities, with no release dates attached.
+**Status** Proposed direction for future development. The starting point is [59793cd](https://github.com/MishalC/wheelwork/commit/59793cd). See the [player guide](../README.md) for features available today. Phases 1 and 2 have playable implementations. Later milestones are proposed. The order expresses priorities, with no release dates attached.
 
 ## The player experience
 
@@ -32,6 +32,10 @@ A player should be able to sit at a wheel, notice the clay beginning to drag und
 **Acceptance check.** Work the left hand until it drags. Dip just that hand and confirm its readout, sound, surface trail and trigger recover while the right hand stays unchanged. Saturate a sponge, squeeze it and verify it absorbs again. Repeat with audio muted and without a controller.
 
 ## 2. Clay deformation, recovery and making techniques
+
+**Implementation status.** The wheel supports localized dents and tears, signed stretch and compression history, salvage cuts, reclaim, pinch pots, two stamps, chatter, sgraffito, procedural marbling and three jar collar profiles. [Surface sampling](../surface.js), [precision painting](../ink.js) and [recovery](../recovery.js) share the editable clay state. See the [player guide](../README.md#techniques-and-recovery).
+
+**Remaining work.** The main pull still raises full rings. Reclaim is a three-step batch process. Custom stamp artwork, fully modeled clay blending and locking galleries remain open. Coil and slab construction need a separate free-form mesh.
 
 ### Local failure and clay history
 

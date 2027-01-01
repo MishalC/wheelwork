@@ -9,7 +9,13 @@ export function pack(clay) {
   const {form,mass,marks=Array(65).fill(null),underside=Array(footSteps+1).fill(null),foot=Array(footSteps+1).fill(0),open,eccentricity=open===0 ? initialOffset : 0,hand,mean,strain,paint,water=.4,lean=Array(65).fill(0),
     innerPaint=paint.slice(),outerPattern=Array(65).fill('Band'),innerPattern=Array(65).fill('Band'),
     innerCut=Array(65).fill(0),outerCut=Array(65).fill(0),failure=''} = clay
-  return {...(clay.lid ? {lid:{...clay.lid}} : {}),...(clay.parts ? {parts:clay.parts} : {}),...(clay.seam ? {seam:clay.seam} : {}),...(clay.mountOffset ? {mountOffset:clay.mountOffset} : {}),...(clay.fixedSection ? {fixedSection:clay.fixedSection} : {}),form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
+  const state={form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,
+    innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
+  for(const key of ['ink','veins','damage','scraps','parts','mountOffset','fixedSection'])
+    if(clay[key]) state[key]=clay[key]
+  if(clay.lid) state.lid={...clay.lid}
+  if(clay.seam) state.seam={...clay.seam}
+  return state
 }
 
 export function restore(data) {
@@ -24,6 +30,10 @@ export function restore(data) {
     !data.mean.every(x => valid(x,.2,1.46)) || !data.strain.every(x => valid(x,-.2,6)) ||
     !data.paint.every(x => x === null || Object.values(pigments).includes(x))) throw Error('Incompatible clay state')
   const state = pack(data)
+  if (state.veins && (!Number.isInteger(state.veins) || !valid(state.veins,1,5))) throw Error("Invalid marble")
+  if (state.damage && (!state.failure || !Number.isInteger(state.damage.band) || !valid(state.damage.band,0,64) ||
+      !Number.isInteger(state.damage.sector) || !valid(state.damage.sector,0,sectors-1))) throw Error('Invalid tear')
+  if (state.scraps && (!Number.isInteger(state.scraps) || !valid(state.scraps,0,5000))) throw Error('Invalid scraps')
   if (state.lid && !validLid(state.lid)) throw Error('Invalid lid')
   if (state.parts && !validParts(state.parts)) throw Error('Invalid attachments')
   const rings = (a,check) => Array.isArray(a) && a.length === clay.mean.length && a.every(check)
@@ -37,7 +47,11 @@ export function restore(data) {
   const grid=(rows,n,check)=>Array.isArray(rows) && rows.length===n && rows.every(row=>
     row===null || (Array.isArray(row) && row.length===sectors && row.every(check)))
   const ink=v=>v===null || Object.values(pigments).includes(v)
-  if (!grid(state.marks,65,x=>x===null || (Array.isArray(x) && x.length===5 &&
+  if(state.ink && (!Array.isArray(state.ink) || !state.ink.every(s=>Array.isArray(s) && s.length===8 &&
+      [0,1].includes(s[0]) && valid(s[1],-.51,1.51) && valid(s[3],-.51,1.51) &&
+      valid(s[2],0,64) && valid(s[4],0,64) && patterns.includes(s[5]) && valid(s[6],0,1) && ink(s[7]))))
+    throw Error('Invalid brush strokes')
+  if (!grid(state.marks,65,x=>x===null || (Array.isArray(x) && (x.length===5 || (x.length===6 || x.length===7 && Number.isInteger(x[6]) && valid(x[6],0,3)) && valid(x[5],-1,1)) &&
       ink(x[0]) && ink(x[1]) && valid(x[2],0,1) && valid(x[3],0,1) && valid(x[4],-.12,.12))) ||
       !grid(state.underside,footSteps+1,x=>valid(x,0,floorHeight-.002))) throw Error('Invalid tool marks')
   Object.assign(clay, state)
