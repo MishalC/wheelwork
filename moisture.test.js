@@ -53,3 +53,28 @@ test('Paired hands deposit slip only at each pressed face and height',()=>{
   assert.equal(film.values[offset+6+16],0)
   assert.equal(film.values[offset+6+48],0)
 })
+
+test('The working trigger dries faster across both control modes and rewet restores both',()=>{
+  for(const pair of [undefined,{inside:0,outside:0}]) {
+    const game=new Throwing()
+    game.reset('Cup')
+    game.clay.hand=.45
+    const press=(left,right)=>game.step(1/30,{left,right,lift:0,pair})
+    for(let i=0;i<60;i++) press(.45,0)
+    const {left,right}=game.handMoisture
+    assert.ok(left<right && right>.59)
+    for(let i=0;i<60;i++) press(0,.45)
+    assert.ok(Math.abs(game.handMoisture.left-game.handMoisture.right)<1e-8)
+    game.wet()
+    assert.deepEqual(game.handMoisture,{left:1,right:1})
+  }
+})
+
+test('Wet and dry fingers leave different tracks during the same pull',()=>{
+  const c=Clay.blank('Cup')
+  const film=new SlipFilm(c.profile.length)
+  film.step(c,.25,.02,1,{inside:.5,outside:.5},
+    {left:{pressure:1,moisture:.02},right:{pressure:1,moisture:.9}},'Hands')
+  assert.ok(film.values[footSteps-1+154-32]<-.7)
+  assert.ok(film.values[footSteps-1+6+32]>.8)
+})

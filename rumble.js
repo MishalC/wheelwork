@@ -1,14 +1,18 @@
 // Trigger load and the clay component of rumble share the same sample.
 // A thinning wall gives way, then taps the hand that is still pressing.
-export function handCue({pressure, mm, thin}, time, previous) {
+export function handCue({pressure, mm, thin, moisture=.6}, time, previous, angle=0) {
   // Start immediately on entry so a passing groove gets a warning too.
   const start = pressure && thin ? (previous?.start ?? time) : null
   const pulse = start !== null && (time-start) % (mm<3 ? 180 : 340) < 85
   const load = pressure * (.36 + .64 * Math.min(1,mm/18))
+  // Progressive drag below 60%. Reserve extra headroom for short thin-wall taps.
+  const dry=Math.min(1,Math.max(0,1-moisture/.6))
+  const friction=dry*dry*(3-2*dry)*pressure*(thin ? .52 : 1)
+  const grain=.36+.11*Math.sin(angle*9)+.06*Math.sin(angle*13)
   return {
-    start, pulse,
-    force: pressure ? 24 + 4*Math.round(24*load) + (pulse ? 28 : 0) : 0,
-    vibration: .78*load + (pulse ? .46 : 0)
+    start,pulse,
+    force:pressure ? 24+4*Math.round(21*load+16*friction)+(pulse ? 36 : 0) : 0,
+    vibration:Math.min(1,.53*load+friction*grain+(pulse ? .5 : 0))
   }
 }
 
@@ -19,7 +23,7 @@ export function mixRumble({ angle, pressure, gauge, tool, lifting, moisture, rpm
   if (cues) {
     // DualSense compatible rumble maps strong to left and weak to right.
     // Keep the wheel bed independent of either hand's contact.
-    const texture = (.96-.16*moisture) * (1+.08*Math.sin(angle*15))
+    const texture = .94+.06*Math.sin(angle*15)
     return {
       strongMagnitude: Math.min(1, motor + clay*texture*cues.left.vibration),
       weakMagnitude: Math.min(1, motor*.34 + clay*texture*cues.right.vibration)

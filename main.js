@@ -474,7 +474,9 @@ function showState(pad, input, contacts) {
   const fill=Math.round(game.moisture*100)+'%'
   if (ui.wet.dataset.dry!==String(dry)) ui.wet.dataset.dry=String(dry)
   if (ui.water.textContent!==fill) ui.wet.style.setProperty('--fill',fill)
-  label(ui.wetLabel,dry ? 'Dry · Rewet' : 'Wet hands')
+  const drySide=game.handMoisture.left<.25 && game.handMoisture.right<.25 ? 'Dry' :
+    game.handMoisture.left<.25 ? 'Left dry' : 'Right dry'
+  label(ui.wetLabel,dry ? drySide+' · Rewet' : 'Wet hands')
   label(ui.water,fill)
   label(ui.degrees, Math.round(angle) + '°')
   if (+ui.camera.value !== Math.round(angle)) ui.camera.value = Math.round(angle)
@@ -519,7 +521,8 @@ function showState(pad, input, contacts) {
     meter.hidden = !contacts
     if (contacts) {
       const hand = contacts[side]
-      label(meter,hand.mm.toFixed(1)+' mm')
+      label(meter,Math.round(hand.moisture*100)+'% · '+hand.mm.toFixed(1)+' mm')
+      meter.classList.toggle('dry',hand.moisture<.25)
       meter.classList.toggle('thin',hand.thin)
     }
   }
@@ -691,6 +694,20 @@ view.animate(time => {
   const contacts = input.pair && game.hands && !game.clay.failure && !finish.wire ?
     handContacts(game.clay,game.hands,game.wheel.angle,input,
       game.wheel.rpm>0 && !game.waitForRelease && !game.openedWithRight) : null
+  // Paired hands sample separate wall heights. Classic mode shares the
+  // wall measurement but each trigger still has its own pressure and drag.
+  let feedbackHands=contacts
+  if (!contacts && !paused && !finish.wire && !game.clay.failure && !game.clay.mountOffset &&
+      (game.tool==='Hands' || game.clay.open<1)) {
+    const active=pressure && !game.waitForRelease && !game.openedWithRight
+    const mm=game.clay.open<1 ? 48 : game.clay.contact.gauge*game.clay.scale*100
+    const sample=p=>({pressure:active ? p : 0,mm,thin:mm<5})
+    feedbackHands={left:sample(input.left),right:sample(input.right)}
+  }
+  if (feedbackHands) {
+    feedbackHands.left.moisture=game.handMoisture.left
+    feedbackHands.right.moisture=game.handMoisture.right
+  }
   showState(pad, input, contacts)
   touch.update(contacts,finish.wire,paused)
   const overlay=finish.wire ? null : book.overlay(game.clay)
@@ -706,7 +723,7 @@ view.animate(time => {
   view.ghost(game.clay,overlay)
   finish.afterRender()
   vibrate(pad, time, {
-    contacts,
+    contacts:feedbackHands,
     wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
     tool: ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right

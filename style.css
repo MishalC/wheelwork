@@ -654,3 +654,6 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 
 #wet { background:linear-gradient(to right,#b0dcd9 var(--fill,60%),#effcf98c var(--fill,60%)) }
 #wet[data-dry=true] { background:#ffe3af; color:#8a370d; border-color:#b75920; box-shadow:0 0 0 3px #d46b2525 }
+.force output.dry:not(.thin) { color:#a14b0e }
+.force:has(output:not([hidden])) { gap:5px }
+.force output:not([hidden]) { font-size:11px }

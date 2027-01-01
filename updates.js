@@ -70,6 +70,10 @@ export function watchRelease(game, choices, idle) {
       const clay = restore(data.clay)
       const strokes = data.strokes.map(restore)
       Object.assign(game, { clay, strokes, moisture:data.moisture, pigment:data.pigment, tool:data.tool, inside:!!data.inside, pattern:data.pattern ?? 'Band' })
+      if (['left','right'].every(side=>{
+        const value=data.handMoisture?.[side]
+        return Number.isFinite(value) && value>=0 && value<=1
+      })) game.handMoisture={...data.handMoisture}
       if (Number.isFinite(data.speed)) {
         game.wheel.set(data.resume)
         game.wheel.set(data.speed)
@@ -102,7 +106,7 @@ export function watchRelease(game, choices, idle) {
           sessionStorage.setItem(key, JSON.stringify({
             to:version, clay:pack(game.clay), strokes:game.strokes.map(pack), ...choices(),
             speed:game.wheel.target, resume:game.wheel.resume,
-            moisture:game.moisture, pigment:game.pigment, tool:game.tool, inside:game.inside, pattern:game.pattern
+            moisture:game.moisture, handMoisture:game.handMoisture, pigment:game.pigment, tool:game.tool, inside:game.inside, pattern:game.pattern
           }))
           location.replace(new URL('?build=' + version,base))
         } catch { note.textContent = 'New build ready · refresh when finished' }

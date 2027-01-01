@@ -57,8 +57,8 @@
       <small id="detail">Opening</small>
       <div class="measurement"><span id="value">0</span> <span id="unit">%</span></div>
       <small id="pressureTitle">Pressure</small>
-      <div class="force"><span id="leftLabel">A</span><div><i id="left"></i></div><output id="leftGauge" hidden aria-label="Left hand wall thickness"></output></div>
-      <div class="force"><span id="rightLabel">D</span><div><i id="right"></i></div><output id="rightGauge" hidden aria-label="Right hand wall thickness"></output></div>
+      <div class="force"><span id="leftLabel">A</span><div><i id="left"></i></div><output id="leftGauge" hidden aria-label="Left hand moisture and wall thickness"></output></div>
+      <div class="force"><span id="rightLabel">D</span><div><i id="right"></i></div><output id="rightGauge" hidden aria-label="Right hand moisture and wall thickness"></output></div>
       <div class="speed">
         <label for="speed"><small>Wheel</small> <output id="rpm">45 RPM</output></label>
         <input type="range" aria-label="Wheel speed in RPM" id="speed" min="0" max="150" step="1" value="45">
@@ -161,7 +161,7 @@
     <p>Connect a DualSense or DualShock 4 and press a button. PS4 controllers use browser rumble where supported. Adaptive triggers require DualSense.</p>
     <label class="twoHandSetting"><strong>Two-hand throwing</strong><input type="checkbox" role="switch" id="twoHands"></label>
     <p>After opening, hold L1 for the inside hand and R1 for the outside. Move each with its stick. L2 widens, R2 narrows. Squeeze and lift together to pull. Release the shoulders for camera and speed. With Hands selected, L3 wets and R3 changes tools.</p>
-    <p>Pressure adds resistance under each finger. Below 5 mm, the guide turns red and the pressing hand pulses. Below 3 mm, it pulses faster.</p>
+    <p>Each hand dries with use. The percentage beside each trigger shows moisture in two-hand mode. As it falls, the trigger stiffens and the clay feels rougher. Rewet both with L3 in two-hand mode or L1 in classic mode. Below 5 mm, the guide turns red and the pressing hand pulses. Below 3 mm, it pulses faster.</p>
     <small>Controller feedback</small>
     <div id="mix">
       <label>Wheel <input type="range" id="wheelMix" min="0" max="100" value="50"><output id="wheelLevel">50%</output></label>

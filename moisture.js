@@ -8,7 +8,9 @@ export class SlipFilm {
     this.values=new Float32Array(rows)
   }
   step(c,dt,moisture,pressure,hands,contacts,tool) {
-    const wet=Math.max(-1,Math.min(1,(moisture-.36)/.37))
+    const trace=value=>Math.max(-1,Math.min(1,(value-.36)/.37))
+    const inner=trace(contacts?.left.moisture ?? moisture)
+    const outer=trace(contacts?.right.moisture ?? moisture)
     const decay=Math.exp(-dt/3.2)
     for(let row=0;row<this.values.length;row++) {
       const j=row-footSteps+1
@@ -19,7 +21,7 @@ export class SlipFilm {
       const distance=(bandIndex(j)-h)/(c.open<1 ? 16 : 6)
       const contact=force*Math.max(0,1-distance*distance)
       const old=this.values[row]*decay
-      const target=tool==='Hands' ? wet : 0
+      const target=tool==='Hands' ? (inside ? inner : outer) : 0
       this.values[row]=old+(target-old)*(1-Math.exp(-dt*contact*14))
     }
   }

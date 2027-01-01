@@ -13,7 +13,10 @@ export class Throwing {
   stress = 0
   stressBand = 0
   pigment = '#254d95'
-  moisture = .6
+  handMoisture = {left:.6,right:.6}
+  // The refill button follows the hand that needs attention first.
+  get moisture() { return Math.min(this.handMoisture.left,this.handMoisture.right) }
+  set moisture(value) { this.handMoisture={left:value,right:value} }
   openingDelay = 0
   pressing = false
   waitForRelease = false
@@ -195,6 +198,8 @@ export class Throwing {
       }
       return false
     }
+    // Keep the physical trigger order before the paired solver swaps sides.
+    const l2=left, r2=right
     if (pair && this.tool==='Hands' && this.clay.open===1) {
       this.hands ??= {inside:this.clay.hand,outside:this.clay.hand}
       // The original radial solver takes outside pressure first.
@@ -251,10 +256,15 @@ export class Throwing {
     const tool = opening ? 'Hands' : this.tool
     const pressure = work * (opening ? right : Math.max(left, right))
     const previous = pressure && !this.pressing ? new Clay(this.clay) : null
-    const transfer = tool === 'Hands' ? .09 * Math.max(0, this.moisture - .75) * pressure : 0
+    const wet=this.handMoisture
+    const l=tool==='Hands' && !opening ? l2*work : 0
+    const r=tool==='Hands' ? r2*work : 0
+    const transfer=.09*Math.max(0,(wet.left-.75)*l,(wet.right-.75)*r)
     const drying = .009 + (tool === 'Rib' ? .20 * pressure : 0)
     this.clay.water = Math.max(.4, Math.min(1, this.clay.water + dt * (transfer - drying)))
-    this.moisture = Math.max(0, this.moisture - dt * (.002 + (tool === 'Hands' ? .026 * pressure : 0)))
+    wet.left=Math.max(0,wet.left-dt*(.002+.026*l))
+    wet.right=Math.max(0,wet.right-dt*(.002+.026*r))
+    const gripMoisture=l+r ? (wet.left*l+wet.right*r)/(l+r) : this.moisture
 
     let changed = false
     if (local) {
@@ -277,7 +287,7 @@ export class Throwing {
     const steps = local ? 0 : Math.ceil(dt * 90)
     for (let i = 0; i < steps; i++) {
       changed = this.clay.step(dt / steps, left * work, right * work, blocked ? 0 : lift,
-        tool, this.pigment, this.moisture, this.hands, pair) || changed
+        tool, this.pigment, gripMoisture, this.hands, pair) || changed
       if (opening && this.clay.open === 1) break
     }
     if (changed && previous) this.remember(previous)

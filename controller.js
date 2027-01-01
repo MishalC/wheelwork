@@ -156,8 +156,8 @@ export function feedback(ui, getPad) {
     }
     const previous=cues
     cues = state.contacts && {
-      left:handCue(state.contacts.left,time,previous?.left),
-      right:handCue(state.contacts.right,time,previous?.right)
+      left:handCue(state.contacts.left,time,previous?.left,state.angle),
+      right:handCue(state.contacts.right,time,previous?.right,state.angle)
     }
     if (!cues && state.tool==='Hands' && state.pressure && state.gauge<.05) {
       const warning=handCue({pressure:state.pressure,mm:100*state.gauge,thin:true},time,previous?.left)

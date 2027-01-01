@@ -68,3 +68,27 @@ for (const reportId of [2,49]) test('Independent trigger and motor channels on r
   await motor.reset()
   assert.deepEqual(read(),[0,0,5,0,5,0])
 })
+
+test('Dry friction is progressive, per hand and independent of the wheel bed',()=>{
+  const grip=moisture=>handCue({pressure:.75,mm:12,thin:false,moisture},100,null,.25)
+  const wet=grip(1), tacky=grip(.3), dry=grip(.02)
+  for(const key of ['force','vibration']) assert.ok(dry[key]>tacky[key] && tacky[key]>wet[key])
+  const output=(l,r)=>mixRumble(state(l,r),.5,.7)
+  assert.equal(output(dry,wet).weakMagnitude,output(wet,wet).weakMagnitude)
+  assert.equal(output(wet,dry).strongMagnitude,output(wet,wet).strongMagnitude)
+  assert.ok(output(dry,wet).strongMagnitude>output(wet,wet).strongMagnitude)
+  assert.ok(output(wet,dry).weakMagnitude>output(wet,wet).weakMagnitude)
+  const off=handCue({pressure:0,moisture:0,mm:4,thin:true},100)
+  assert.equal(off.force+off.vibration,0)
+})
+
+test('Dry drag leaves room for thin-wall pulses and rewetting preserves their timing',()=>{
+  const sample={pressure:1,mm:4,thin:true,moisture:0}
+  const tap=handCue(sample,200)
+  const gap=handCue(sample,300,tap)
+  const wet=handCue({...sample,moisture:1},310,gap)
+  assert.ok(tap.force>gap.force && gap.force>wet.force)
+  assert.ok(tap.vibration>gap.vibration && gap.vibration>wet.vibration)
+  assert.equal(wet.start,200)
+  assert.ok(!wet.pulse)
+})
