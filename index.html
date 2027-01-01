@@ -24,6 +24,12 @@
       </button>
     </div>
   </header>
+  <div id="detailBar" hidden role="group" aria-label="Detail painting">
+    <button id="turnLeft" aria-label="Hold to turn left">↶</button>
+    <input id="paintZoom" type="range" min="1" max="4" step=".01" value="1" aria-label="Painting zoom">
+    <button id="fitPot" title="Reset zoom">1.0×</button>
+    <button id="turnRight" aria-label="Hold to turn right">↷</button>
+  </div>
   <main>
     <aside>
       <small id="stage">Throwing · 01 / 03</small>
@@ -261,6 +267,7 @@
         <tr><td>Color / starting shape</td><td>D-pad ↔ / ↕</td><td>Swatches / menu</td></tr>
         <tr><td>Lighter / heavier</td><td>L3 / R3</td><td>Clay menu</td></tr>
         <tr><td>Inside / outside</td><td>Options</td><td>I</td></tr>
+        <tr><td>Brush at 0 RPM · turn / zoom / reset</td><td>Right stick ↔ / ↕ / R3</td><td>J L / − + / 0</td></tr>
         <tr><td>Brush tip / pattern</td><td>Create</td><td>P</td></tr>
         <tr><td>Wheel speed</td><td>Right stick ↔</td><td>← / →</td></tr>
         <tr><td>Stop / resume wheel</td><td>Cross (×)</td><td>X</td></tr>

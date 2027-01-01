@@ -88,6 +88,7 @@ export function tablet(ui,game) {
     if (c.mountOffset) return 'Hold the pot or both pads evenly until centered. Lift to begin shaping.'
     if (c.failure) return 'Drag to inspect. Tap Recover to trim or reclaim, or Undo to restore.'
     if (game.tool==='Pinch') return c.open<1 ? 'Use both thumb pads together to open the clay.' : 'Drag to press the wall. Use the pressure slider for gentle pinches.'
+    if(game.tool==='Brush' && !game.wheel.rpm) return 'Slide to zoom. Hold a curved arrow to turn. Tap the magnification to reset.'
     if (game.tool==='Stamp') return 'Tap once per stamp. Choose Diamond or leave it off for a circle.'
     if (game.tool==='Sgraffito') return 'Turn Slip on to coat the pot. Turn it off to scratch through.'
     if (game.tool==='Chatter') return 'Spin the pot and hold to cut. Adjust RPM to vary the spacing.'

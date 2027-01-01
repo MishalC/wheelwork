@@ -40,3 +40,46 @@ test('inside taps, misses and erasing stay local on a stationary wheel',()=>{
   assert.equal(game.clay.marks[25][0][1],null)
   assert.equal(game.clay.marks[25][sectors/2][1],game.pigment)
 })
+
+import {detailMode,detailInput} from './detail.js'
+
+test('Brush detail waits for coast-down and preserves weight and motor settings',()=>{
+  const g=studio()
+  assert.ok(detailMode(g))
+  g.wheel.rpm=1
+  assert.ok(!detailMode(g))
+  g.wheel.rpm=0
+  g.wheel.target=45
+  assert.ok(!detailMode(g))
+  g.wheel.target=0
+  const spin=turn=>g.step(.1,{turn,left:0,right:0,lift:0})
+  const angle=g.wheel.angle
+  spin(1)
+  assert.ok(g.wheel.angle>angle)
+  assert.ok(!g.clay.marks.some(Boolean))
+  spin(-1)
+  assert.equal(g.wheel.angle,angle)
+  assert.equal(g.wheel.target,0)
+  g.tool='Hands'
+  assert.ok(!detailMode(g))
+  spin(1)
+  assert.equal(g.wheel.angle,angle)
+})
+test('Manual turning paints only the traversed arc and undoes as one stroke',()=>{
+  const g=studio()
+  g.wheel.angle=g.azimuth
+  for(let i=0;i<5;i++) g.step(.1,{turn:2,left:0,right:1,lift:0})
+  const row=g.clay.marks[35]
+  for(let i=1;i<=17;i++) assert.equal(row[112-i][0],g.pigment)
+  assert.equal(row[56],null)
+  assert.equal(g.wheel.rpm,0)
+  g.undo()
+  assert.ok(!g.clay.marks.some(Boolean))
+})
+test('Zoom limits, precision turn and reset',()=>{
+  const motion=(zoom,rise,speed,reset=false)=>detailInput(zoom,{rise,speed},new Set(),2,reset)
+  assert.equal(motion(1,1,0).zoom,4)
+  assert.equal(motion(4,-1,0).zoom,1)
+  assert.equal(motion(3,1,0,true).zoom,1)
+  assert.equal(motion(1,0,1).turn,4*motion(4,0,1).turn)
+})

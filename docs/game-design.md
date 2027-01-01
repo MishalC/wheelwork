@@ -65,6 +65,12 @@ Introduce surface techniques alongside local deformation. Schedule free-form han
 
 **Acceptance check.** Save and reopen a sample of each supported technique. Verify the marks survive turning, drying, firing and export. A stopped wheel must never turn a single stamp or scratch into a full band.
 
+### Proposed hand-building sequence
+
+Start with a coiled bowl. Lay a base, guide one coil around the rim, then score, slip and blend each join. Let the player leave selected ridges visible. Test seam strength through drying and firing. Introduce a mode picker once this loop is playable alongside Throwing. Keep Continue prominent and allow returning directly to the last studio.
+
+Next, build a four-panel planter from rolled slabs. Preserve the corners and test vertical joints. Both modes should share painting, glazing, firing and shelves with Throwing. Show each mode on the startup screen once it is playable.
+
 ## 3. A connected 3D workshop
 
 Build a cozy room around the existing wheel and collection. Players should recognize their own work from across the studio.

@@ -61,7 +61,7 @@ export function modelingTools(scene) {
   const holder = new T.Group()
   holder.add(...Object.values(implementsByName))
   scene.add(holder)
-  return function place(clay,rotation,cut,tool,input,pigment,side,elevation,azimuth) {
+  return function place(clay,rotation,cut,tool,input,pigment,side,elevation,azimuth,zoom=1) {
     holder.visible = !cut && !clay.failure && clay.open===1 && tool!=='Hands'
     if (!holder.visible) return
     if(tool==='Pinch') holder.visible=false
@@ -70,7 +70,7 @@ export function modelingTools(scene) {
     const scale = clay.scale
     const cosine = Math.cos(rotation), sine = Math.sin(rotation)
     const inner = offset-clay.wallVariation(gauge)
-    const size = Math.min(1,scale)*.77
+    const size = Math.min(1,scale)*.77/Math.sqrt(zoom)
     for (const [name,object] of Object.entries(implementsByName)) object.visible = name===tool
     implementsByName.Brush.tip.color.set(pigment)
     const internal = side==='Inside'
@@ -78,7 +78,7 @@ export function modelingTools(scene) {
     const world=internal ? Math.PI-azimuth : azimuth
     const radius=radiusAt(clay,Math.round(clay.hand*64),sector(world-rotation),internal)
     const pressure = Math.max(input.left,input.right)
-    const gap = .12*(1-pressure)*(internal ? -1 : 1)
+    const gap = .12/zoom*(1-pressure)*(internal ? -1 : 1)
     const cutaway = internal && elevation<65
     const theta = Math.PI/2-world
     const distance = scale*radius + gap

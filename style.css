@@ -688,3 +688,18 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 #methods {max-height:90dvh;overflow:auto}
 #tools button {padding-inline:clamp(4px,.49vw,9px)}
 #methods [hidden] {display:none}
+#detailBar:not([hidden]) {
+  position:fixed; z-index:3; left:50%; transform:translateX(-50%);
+  top:max(13vh,88px); display:flex; align-items:center; gap:6px;
+  background:#fff8ebee; padding:5px; border-radius:32px; box-shadow:0 3px 15px #482a1414
+}
+#detailBar button {padding:6px 10px; touch-action:none; font-size:19px}
+#detailBar #fitPot {font-size:13px; min-width:55px; font-variant-numeric:tabular-nums}
+#paintZoom {width:clamp(82px,11vw,165px);margin:0}
+#detailBar button:active {background:#623b28;color:white}
+/* Keep controls readable when a close-up fills the background. */
+.detailZoom :is(header,footer,main aside,main section) {
+  background:#faf1e3f5; box-shadow:0 0 0 10px #faf1e3f5,0 5px 24px #452a1824;
+  border-radius:10px
+}
+.detailZoom header,.detailZoom footer {border-color:transparent}

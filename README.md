@@ -79,6 +79,12 @@ Once the center is open, use R1 or T to cycle tools. With a tool selected, press
 
 Create or P cycles Round, Fine, Wash, Wave, Diamonds and Checks. The first three record smooth paths between samples. Fine draws details and Wash builds translucent layers. A pressure-sensitive pen or trigger controls stroke width. D-pad left/right selects a pigment. The brush, rib and carving tool act only where they touch. Hold still for a full revolution to work a complete band. Stop the wheel with Cross or X for freehand designs. Steer with the left stick or Q/E and W/S, or drag the mouse on the pot. Round gives a plain stroke. Each face keeps its own paint and cuts. Carving takes material away and can cut through. The weight selector represents the starting mass.
 
+### Close-up painting
+
+Select Brush and stop the wheel with Cross or X. At 0 RPM, move the right stick up/down to zoom between 1× and 4× and left/right to turn the pot by hand. R3 resets zoom. Steer with the left stick and hold R2 to paint or L2 to erase. Release both triggers to turn without marking. Press Create to choose Fine. Steering slows at higher magnification.
+
+On keyboard use +/−, J/L and 0. On touch, drag the zoom slider, hold either curved arrow to turn and tap the magnification to reset. Restarting the motor returns the right stick to speed and camera elevation.
+
 ## Water bowl and studio sounds
 
 Tap L1 for a quick splash on both hands. Hold it to open the bowl. When throwing with two hands on an open pot, use L3 instead. The bowl beside the wheel shows the active shortcut. You can also select the bowl or press B.

@@ -451,6 +451,7 @@ export function studio(clay) {
   const ray = new T.Raycaster()
   let section, body, bands, foot, profile, marks
   let elevation = 35
+  const focus=new T.Vector3()
   let workSample
   let halves
   let height = clay.height
@@ -639,7 +640,7 @@ export function studio(clay) {
       hit.point.y-=pot.mesh.position.y
       return hit.point.divideScalar(pot.mesh.scale.x)
     },
-    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused, azimuth, hands, contacts, lessonHeight=0, waterAction) {
+    draw(clay, dt, pressure, angleDegrees, moisture, rotation, warning, cut, surface, tool, input, pigment, paused, azimuth, hands, contacts, lessonHeight=0, waterAction, zoom=1) {
       if (paused && !repaint && !waterAction && !sponge.visible) return rotation
       repaint = !paused
       const decor = [clay.paint,clay.innerPaint,clay.outerPattern,clay.innerPattern]
@@ -694,8 +695,26 @@ export function studio(clay) {
       const normalDistance = (8.6 + 2.65*t + 2.6*Math.max(0,height-2.8) + Math.max(0, Math.sin(angle)-.55)*2.6) * Math.max(1, (cut ? 1.68 : 1.85) / camera.aspect)
       const distance = T.MathUtils.lerp(normalDistance,6.4*Math.max(.75,scale)*Math.max(1,1.68/camera.aspect),turn)
       const target = T.MathUtils.lerp(.56*Math.max(framing,1)-.58,height-.42*scale,turn)
-      camera.position.set(0, target + Math.sin(angle)*distance, Math.cos(angle)*distance)
-      camera.lookAt(0, target, 0)
+      // Keep pointer painting stable. Only reframe when zooming or
+      // steering the brush, never while a pen traces the surface.
+      if(zoom>1 && (camera.zoom!==zoom || input.across || input.lift)) {
+        const inside=surface==='Inside'
+        const theta=inside ? Math.PI-azimuth : azimuth
+        const b=Math.round(clay.hand*64)
+        const radius=radiusAt(clay,b,sector(theta-rotation),inside)
+        const offset=clay.ringOffset(b,inside)
+        focus.set(radius*Math.sin(theta)+offset*Math.cos(rotation),
+          clay.contact.y-clay.bottom,radius*Math.cos(theta)-offset*Math.sin(rotation)).multiplyScalar(scale)
+      }
+      if(camera.zoom!==zoom) {
+        camera.zoom=zoom
+        camera.updateProjectionMatrix()
+      }
+      const blend=1-1/zoom
+      const x=blend*focus.x, z=blend*focus.z
+      const aim=T.MathUtils.lerp(target,focus.y,blend)
+      camera.position.set(x,aim+Math.sin(angle)*distance,z+Math.cos(angle)*distance)
+      camera.lookAt(x,aim,z)
       const {r, y, gauge, offset = 0} = clay.contact
       const opening = clay.open < 1
       const ring = scale * (opening ? r : surface === 'Inside' ? (r-gauge)*.985 : r*1.014)
@@ -748,7 +767,7 @@ export function studio(clay) {
       }
       guide.visible = tips[0].visible = tips[1].visible = !cut && !clay.failure
       pot.mesh.position.y = (cut ? .11 * cut.lift : 0)-clay.bottom*scale
-      placeTools(clay,rotation,cut,tool,input,pigment,surface,angleDegrees,azimuth)
+      placeTools(clay,rotation,cut,tool,input,pigment,surface,angleDegrees,azimuth,zoom)
       if (!cut && tool!=='Hands' && !opening) guide.visible=tips[0].visible=tips[1].visible=false
       rests.forEach((ring,i)=>{
         ring.visible=!!hands && !cut && !clay.failure

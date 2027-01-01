@@ -197,7 +197,7 @@ export class Throwing {
     return true
   }
 
-  step(dt, { left, right, lift, across=0, point, pair }) {
+  step(dt, { left, right, lift, across=0, point, pair, turn=0 }) {
     if (dt <= 0) return false
     if (this.clay.mountOffset) {
       this.wheel.advance(dt,this.clay.mass)
@@ -222,6 +222,10 @@ export class Throwing {
     } else this.hands=null
     const initial = this.wheel.angle
     this.wheel.advance(dt, this.clay.mass)
+    // Integrate after sampling the initial angle so a held brush sweeps
+    // the whole arc and a released brush leaves no connecting line.
+    if(this.tool==='Brush' && !this.wheel.rpm && !this.wheel.target)
+      this.wheel.angle+=turn*dt
     if (this.clay.failure) {
       this.wheel.angle+=across*dt*1.9
       this.wheel.set(0)

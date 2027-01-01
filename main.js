@@ -1,3 +1,4 @@
+import { detailMode, detailInput } from './detail.js'
 import { workbench } from './recovery.js'
 import { workshopAudio } from './sound.js'
 import { waterStation } from './water.js'
@@ -37,6 +38,16 @@ ui.twoHands.onchange = () => {
 const dual = () => !game.clay.mountOffset && ui.twoHands.checked && game.tool==='Hands' && game.clay.open===1
 let drag = null
 let angle = 35
+let zoom=1, manualTurn=0, touchTurn=0
+ui.paintZoom.oninput=()=>{ zoom=ui.paintZoom.valueAsNumber }
+ui.fitPot.onclick=()=>{ zoom=1 }
+for(const button of [ui.turnLeft,ui.turnRight]) {
+  button.onpointerdown=e=>{
+    button.setPointerCapture(e.pointerId)
+    touchTurn=button===ui.turnLeft ? -1 : 1
+  }
+  button.onlostpointercapture=button.onpointercancel=button.onpointerup=()=>{touchTurn=0}
+}
 const tools = ['Hands', 'Rib', 'Brush', 'Carve']
 const methods=workbench(ui,game,chooseTool)
 function openMethods() {
@@ -364,11 +375,18 @@ function getPad() {
 let lastDevice
 function showControls(pad) {
   const name = !pad && touch.enabled ? 'Touch' : controllerName(pad)
+  const detail=detailMode(game) && !finish.wire
+  ui.detailBar.hidden=!detail
+  document.body.classList.toggle("detailZoom",detail && zoom>1.25)
+  if(detail) {
+    label(ui.fitPot,zoom.toFixed(1)+'×')
+    if(Math.abs(ui.paintZoom.valueAsNumber-zoom)>.005) ui.paintZoom.value=zoom
+  }
+  label(ui.speedKeys, detail ? (pad?'R stick · Turn':'J / L') : pad ? 'R stick ↔' : '← →')
   if (name === lastDevice) return
   lastDevice = name
   ui.shelfPad.hidden = ui.kilnPad.hidden = !pad
   label(ui.info, name)
-  label(ui.speedKeys, pad ? 'R stick ↔' : '← →')
   label(ui.powerKey, pad ? '×' : 'X')
   label(ui.finishKey, pad ? '○' : 'F')
   label(ui.saveKey, pad ? '×' : 'Enter')
@@ -518,6 +536,8 @@ function showState(pad, input, contacts) {
   if(brush && !opening && !danger) hint=pad ?
     'Create changes brush. R2 paints, L2 erases. Steer with the left stick.' :
     'Drag to paint. P changes brush. Hold A to erase at the brush tip.'
+  if(detailMode(game)) hint=pad ? 'Right stick ↕ zoom, ↔ turn. R3 resets zoom. Left stick guides the brush. R2 paints.' :
+    'Drag to paint. Use + / − to zoom, J / L to turn and 0 to reset zoom.'
   if(!opening && gauge*clay.scale<.03 && game.tool!=='Brush') hint='Tear risk · Release pressure here.'
   if(clay.failure) hint='Turn with the left stick or Q/E to inspect. '+(pad?'○ Recover · □ Undo':'Recover to trim or reclaim · Z to undo')
   if (!touch.enabled) label(ui.hint, hint)
@@ -595,6 +615,9 @@ function showState(pad, input, contacts) {
 
 let prev = 0, last = {}, held = [], lastInput = 0
 function shortcuts(pad, dt, paused) {
+  manualTurn=0
+  if(!detailMode(game) || finish.wire) zoom=1
+  if(paused) touchTurn=0
   const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
   const tapped = i => down[i] && !held[i]
   if (paused || !pad || finish.wire) dipButton=null
@@ -697,7 +720,7 @@ function shortcuts(pad, dt, paused) {
       else if ((dipTime+=dt)>=.35) openWater()
     }
     if (tapped(paired ? 11 : 5)) chooseTool(cycle(tools, game.tool))
-    if (!paired && !game.clay.fixedSection && !game.clay.failure && (tapped(10) || tapped(11))) {
+    if (!paired && !game.clay.fixedSection && !game.clay.failure && !detailMode(game) && (tapped(10) || tapped(11))) {
       const mass = game.clay.mass + (tapped(10) ? -.25 : .25)
       if (mass >= .5 && mass <= maxMass(game.clay.form)) {
         ui.mass.value = mass
@@ -713,6 +736,13 @@ function shortcuts(pad, dt, paused) {
       cycle(buttons, ui.colors.querySelector('[aria-pressed=true]'), tapped(14) ? -1 : 1).click()
     }
     const stick = paired && (down[4] || down[5]) ? {speed:0,rise:0} : rightStick(pad)
+    if(detailMode(game)) {
+      const motion=detailInput(zoom,stick,keys,dt,tapped(11)||keys.has('Digit0'))
+      zoom=motion.zoom
+      manualTurn=touchTurn ? touchTurn*1.6/zoom : motion.turn
+      if(stick.rise || manualTurn) lastInput=performance.now()
+      stick.speed=stick.rise=0
+    }
     const speed = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')) || stick.speed
     if (speed && !game.clay.failure) game.wheel.set(game.wheel.target + speed * 75 * dt)
     const rise = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown')) || stick.rise
@@ -772,6 +802,11 @@ view.animate(time => {
   const waterAction=focused && ui.bowl.open ? bowl.tick(dt,pad) : null
   const buttons = controls(pad, keys)
   buttons.across=Number(keys.has('KeyE'))-Number(keys.has('KeyQ')) || analog(pad?.axes[0] ?? 0,.15)
+  if(detailMode(game) && !finish.wire) {
+    buttons.lift/=zoom
+    buttons.across/=zoom
+    buttons.turn=manualTurn
+  }
   if (pad && dual() && !paused && !finish.wire && !keys.size) {
     const inside=pad.buttons[4]?.value>.5, outside=pad.buttons[5]?.value>.5
     buttons.pair={inside:inside ? buttons.lift : 0,outside:outside ? analog(-pad.axes[3] || 0,.15) : 0}
@@ -825,7 +860,7 @@ view.animate(time => {
     view.adapt(fps)
   }
   const rotation = view.draw(game.clay, dt, pressure, angle, game.moisture, game.wheel.angle, game.risk > 1 || game.stress > .5, finish.wire,
-    game.tool === 'Hands' || game.tool==='Pinch' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts,overlay?.height,waterAction)
+    game.tool === 'Hands' || game.tool==='Pinch' ? null : game.inside ? 'Inside' : 'Outside',game.tool,input,game.pigment,paused,game.azimuth,game.hands,contacts,overlay?.height,waterAction,detailMode(game) && !finish.wire ? zoom : 1)
   const trim=finish.wire?.trim
   sound.frame({
     rpm:paused ? 0 : game.wheel.rpm,
