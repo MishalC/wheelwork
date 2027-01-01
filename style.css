@@ -788,3 +788,7 @@ button.primary:hover:not(:disabled) { background: var(--navy-deep); color: var(-
   #lidPreview {max-height:19dvh}
   #lidDimensions label {min-height:30px}
 }
+.screenSetting {display:flex;align-items:center;justify-content:center;gap:12px;margin:12px auto;flex-wrap:wrap}
+.screenSetting span {font-size:13px;max-width:260px}
+.screenSetting button {font-size:14px;background:var(--navy);color:var(--cream);padding:10px 15px}
+.screenSetting button:hover:not(:disabled) {background:var(--navy-deep)}

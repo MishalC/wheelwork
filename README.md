@@ -28,6 +28,8 @@ Install Node.js 22.12 or newer. In the project folder run `npm ci` and then `npm
 
 ## Choose a studio
 
+Select **Enter fullscreen** on the startup screen or under **Controls**. Press Esc or select **Exit fullscreen** to return. Browsers may require you to re-enter fullscreen after switching tabs.
+
 Choose Wheel throwing or Coil building with the D-pad and Cross. Return with L1 + Options, H or the Bhoomi logo. A coil draft keeps the last completed layers in this browser. Circle leaves the bench and keeps a partial layer for this session.
 
 ### Build a coil pot

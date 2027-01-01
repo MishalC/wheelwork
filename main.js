@@ -1,3 +1,4 @@
+import {fullscreenControls} from './fullscreen.js'
 import { studioMenu } from './coil-ui.js'
 import { detailMode, detailInput } from './detail.js'
 import { workbench } from './recovery.js'
@@ -14,6 +15,7 @@ import { frameMeter } from './rumble.js'
 import { watchRelease, pack, restore } from './updates.js'
 import { analog, controls, controllerName, feedback, rightStick } from './controller.js'
 
+fullscreenControls(document)
 const game = new Throwing()
 const view = studio(game.clay)
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]))
