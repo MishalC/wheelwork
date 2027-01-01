@@ -239,13 +239,13 @@ Optional Blender environment: export the surroundings as `public/studio.glb` (Bl
 
 ## Publishing
 
-GitHub Pages serves the game from the `gh-pages` branch. To publish, you need write access to this repository.
+GitHub Pages serves the game from the `gh-pages` branch. The `main` branch is published to the site root and the `v2` branch to https://mishalc.github.io/wheelwork/v2/. Releasing one leaves the other unchanged. Both show the same saved pots. To publish, you need write access to this repository.
 
-1. Commit your change and push it to `main`.
+1. Commit your change and push it to `main` or `v2`.
 2. Run `npm run release -- --dry-run` to run the tests, build the game and see which version would go out.
 3. Run `npm run release` to publish. It finishes when the live site serves the new version, usually within a few minutes.
 
-The script stops if you have uncommitted changes, if your copy differs from `main` on GitHub, or if a test fails. To go back to an earlier version, revert the change on `main` and publish again.
+The script stops if you have uncommitted changes, if your copy matches neither branch on GitHub, or if a test fails. To go back to an earlier version, revert the change on its branch and publish again.
 
 If Pages is ever turned off, open the repository's Settings, choose Pages, and deploy from the `gh-pages` branch and the root folder.
 
