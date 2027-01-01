@@ -743,6 +743,7 @@ button.primary:hover:not(:disabled) { background: var(--navy-deep); color: var(-
 .stations strong {font:clamp(18px,2vw,25px) Georgia;color:var(--navy)}
 .stations span {font-size:14px}
 .studioHelp {font-size:13px;color:var(--cream);margin:0}
+#coilBench .studioHelp {color:var(--brown)}
 .stations button:focus {outline:3px solid var(--ochre);outline-offset:3px}
 #coilBench button:focus-visible {outline:3px solid var(--navy);outline-offset:3px}
 @media(max-width:760px),(max-aspect-ratio:1/1) {
