@@ -1,3 +1,4 @@
+import { lidWheel,lidFit } from './lid.js'
 import { pourStation } from './pouring.js'
 import { workbench } from './workbench.js'
 import { Join, edge, fit, drawJoin } from './join.js'
@@ -296,6 +297,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
         (recipe.crack == null ? 'The piece survived heating and cooling.' :
           peak.cause+' at '+peak.at.toFixed(1)+' cm above the original foot. Wall thickness was '+peak.mm.toFixed(1)+' mm. '+
           (peak.cause==='Deep carving' ? 'Try a shallower cut.' : 'Try a slower firing or a more even wall.'))
+      if (clay.lid) ui.firing.textContent+=' Lid · '+lidFit(clay,recipe).text+'.'
     }
     function prepare() {
       const coats = recipe?.coats ?? 0
@@ -599,6 +601,18 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     return force*(seat ? .75 : .5+.2*Math.cos(j.turn*2))
   }
   const pour=pourStation(ui,view)
+  const lids=lidWheel(ui,view,(source,body,lid)=>{
+    const piece=restore(pack(source))
+    piece.lid=lid
+    const preview=document.createElement('canvas')
+    preview.width=preview.height=320
+    view.previewGlaze(piece,colors[body],null,20,preview)
+    localStorage.setItem(prefix+Date.now(),JSON.stringify({
+      name:'Lidded teapot · '+body,body,clay:pack(piece),image:thumbnail(preview)
+    }))
+    showShelf()
+    ui.shelfStatus.textContent='Lid saved on a new copy. Glaze and fire it to check the fit.'
+  })
   const bench=workbench(ui,view,colors,(piece,body,name)=>{
     const preview=document.createElement('canvas')
     preview.width=preview.height=320
@@ -630,6 +644,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
           title.textContent = item.name
           const details = document.createElement('p')
           details.textContent = dimensions(clay,item.finish) + ' · ' + item.body + (item.finish ? item.finish.crack != null ? ' · Cracked' : ' · Fired' : '')
+          if (clay.lid) details.textContent+=item.finish ? ' · Lid '+lidFit(clay,item.finish).text : ' · Handmade lid'
           const actions = document.createElement('div')
           actions.className = 'actions'
           function button(text, action) {
@@ -643,6 +658,8 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
           if (item.finish && item.finish.crack==null && clay.parts?.some(p=>p.kind==='Spout'))
             button('Pour test',()=>pour.open(clay,colors[item.body],item.finish)).dataset.pour='yes'
           if (!item.finish) {
+            if (clay.parts?.some(p=>p.kind==='Spout'))
+              button(clay.lid?'Rethrow lid':'Throw lid',()=>lids.open(clay,colors[item.body],item.body)).dataset.lid='yes'
             const edit=button('Handle / spout',()=>bench.open(clay,item.body))
             edit.dataset.bench='yes'
           }
@@ -719,7 +736,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     ui.gallery.close()
   }
   return {
-    pour, bench, joinControl,
+    lids, pour, bench, joinControl,
     control(dt,input) { return controlKiln?.(dt,input) ?? 0 },
     get wire() { return wire },
     begin, cancel,

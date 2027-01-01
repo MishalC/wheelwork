@@ -1,3 +1,4 @@
+import { lidFit } from './lid.js'
 import { layout } from './parts.js'
 
 // A vented test lid keeps the rim sealed. Slice the cavity into circular
@@ -9,7 +10,9 @@ function submerged(q) {
 }
 
 export class Pour {
-  constructor(c) {
+  constructor(c,recipe) {
+    this.fit=c.lid ? lidFit(c,recipe) : null
+    this.rim=[c.section[90][0]+c.ringOffset(64,true),c.height]
     const part=c.parts.find(p=>p.kind==='Spout')
     const {r,points}=layout(c,part)
     this.points=points
@@ -30,6 +33,7 @@ export class Pour {
   }
 
   refill() {
+    this.fall=this.spill=0
     this.left=this.full
     this.clean=this.drips=0
   }
@@ -51,6 +55,15 @@ export class Pour {
       if (ml<this.left) lo=mid
       else hi=mid
     }
+    let spill=0
+    if (this.fit && (this.fall || degrees>=this.fit.limit)) {
+      this.fall=Math.min(1,this.fall+dt)
+      // Once uncovered, the tilted rim acts as a weir.
+      const depth=Math.max(0,hi-level(this.rim))*this.unit
+      spill=Math.min(this.left,1.7*this.unit*Math.max(.05,this.rim[0])*depth**1.5*dt*1e6)
+      this.left-=spill
+      this.spill+=spill
+    }
     const crest=Math.max(...this.points.map(level))
     const wet=Math.min(1,Math.max(0,(hi-crest+this.bore)/(2*this.bore)))
     const head=Math.max(0,hi-level(this.tip)+this.bore)*this.unit
@@ -64,6 +77,6 @@ export class Pour {
     this.left-=ml
     if (drip) this.drips+=ml
     else this.clean+=ml
-    return {ml,drip,speed,direction,angle}
+    return {spill,ml,drip,speed,direction,angle}
   }
 }

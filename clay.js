@@ -205,6 +205,7 @@ export class Clay {
     // material variables, without recalculating or cloning the surface.
     if (state) {
       if (state.fixedSection) { this.fixedSection=state.fixedSection; this.splitStrain=this.strain.slice() }
+      if (state.lid) this.lid={...state.lid}
       if (state.parts) this.parts=state.parts.map(p=>({...p}))
       if (state.seam) this.seam={...state.seam}
       if (state.pieceName) this.pieceName=state.pieceName

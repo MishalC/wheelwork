@@ -1,3 +1,4 @@
+import { validLid } from './lid.js'
 import { validParts } from './parts.js'
 import { sectors } from './surface.js'
 import { footSteps, floorHeight, initialOffset, Clay, shapes, maxMass, pigments, patterns } from './clay.js'
@@ -8,7 +9,7 @@ export function pack(clay) {
   const {form,mass,marks=Array(65).fill(null),underside=Array(footSteps+1).fill(null),foot=Array(footSteps+1).fill(0),open,eccentricity=open===0 ? initialOffset : 0,hand,mean,strain,paint,water=.4,lean=Array(65).fill(0),
     innerPaint=paint.slice(),outerPattern=Array(65).fill('Band'),innerPattern=Array(65).fill('Band'),
     innerCut=Array(65).fill(0),outerCut=Array(65).fill(0),failure=''} = clay
-  return {...(clay.parts ? {parts:clay.parts} : {}),...(clay.seam ? {seam:clay.seam} : {}),...(clay.mountOffset ? {mountOffset:clay.mountOffset} : {}),...(clay.fixedSection ? {fixedSection:clay.fixedSection} : {}),form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
+  return {...(clay.lid ? {lid:{...clay.lid}} : {}),...(clay.parts ? {parts:clay.parts} : {}),...(clay.seam ? {seam:clay.seam} : {}),...(clay.mountOffset ? {mountOffset:clay.mountOffset} : {}),...(clay.fixedSection ? {fixedSection:clay.fixedSection} : {}),form,mass,marks,underside,foot,open,eccentricity,hand,mean,strain,paint,water,lean,innerPaint,outerPattern,innerPattern,innerCut,outerCut,failure}
 }
 
 export function restore(data) {
@@ -23,6 +24,7 @@ export function restore(data) {
     !data.mean.every(x => valid(x,.2,1.46)) || !data.strain.every(x => valid(x,-.2,6)) ||
     !data.paint.every(x => x === null || Object.values(pigments).includes(x))) throw Error('Incompatible clay state')
   const state = pack(data)
+  if (state.lid && !validLid(state.lid)) throw Error('Invalid lid')
   if (state.parts && !validParts(state.parts)) throw Error('Invalid attachments')
   const rings = (a,check) => Array.isArray(a) && a.length === clay.mean.length && a.every(check)
   if (!Array.isArray(state.foot) || state.foot.length!==footSteps+1 ||

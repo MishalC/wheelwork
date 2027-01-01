@@ -18,7 +18,8 @@ export function pourStation(ui,view) {
   function tick(dt,{across}) {
     const degrees=Math.min(105,Math.max(0,+ui.tilt.value+across*dt*48))
     ui.tilt.value=degrees
-    const {ml,drip,speed,direction,angle}=pot.step(degrees,dt)
+    const seated=!pot.fall
+    const {spill,ml,drip,speed,direction,angle}=pot.step(degrees,dt)
     const k=205/model.radius
     const [x,y]=pot.tip, dy=y-pot.pivot
     const px=262+k*(x*Math.cos(angle)+dy*Math.sin(angle))
@@ -30,7 +31,18 @@ export function pourStation(ui,view) {
     ctx.fillRect(0,469,840,31)
     ctx.fillStyle='#407a7d'
     ctx.fillRect(0,469,840,4)
-    ctx.drawImage(model.render(angle),57,5,410,410)
+    if (spill) {
+      const [rx,ry]=pot.rim
+      const u=262+k*(rx*Math.cos(angle)+(ry-pot.pivot)*Math.sin(angle))
+      const v=210-k*((ry-pot.pivot)*Math.cos(angle)-rx*Math.sin(angle))
+      ctx.strokeStyle='#5cabbc'
+      ctx.lineWidth=10
+      ctx.beginPath()
+      ctx.moveTo(u,v)
+      ctx.quadraticCurveTo(u+130,v+20,u+145,469)
+      ctx.stroke()
+    }
+    ctx.drawImage(model.render(angle,pot.fall),57,5,410,410)
 
     // Carry packets in world space after release, even as the pot moves.
     if (drip) bead+=ml
@@ -67,14 +79,23 @@ export function pourStation(ui,view) {
     drops=drops.filter(d=>!d.done)
     ui.pourDegrees.textContent='Tilt '+Math.round(degrees)+'°'
     ui.pourStats.textContent=Math.round(pot.left)+' ml left · '+Math.round(pot.clean)+' ml clean · '+Math.round(pot.drips)+' ml dribbled'
-    ui.pourHint.textContent=pot.left<.1 ? 'Empty · Refill to try another angle.' :
-      !ml ? degrees>=104 ? 'Below the inlet · A lower mount drains more water.' : 'Tip right until water reaches the spout.' :
-      drip ? 'Dribbling · Tilt further. A wider bore or gentler bend helps the stream break free.' :
-      'Clean stream · Tilt back slowly to find the cutoff.'
+    ui.lidState.textContent=pot.fit ? pot.fit.text+(pot.fall?' · Lid fell off':' · Lid on') : 'Vented test lid · ¾ full at refill'
+    if (pot.spill) ui.pourStats.textContent+=' · '+Math.round(pot.spill)+' ml spilled'
+    if (pot.fall) {
+      ui.pourHint.textContent=pot.fit.label==='Too small' ? 'The lid dropped inside. Throw a wider collar on the unfired copy.' :
+        pot.fit.label==='Too tight' ? 'The collar could not enter. Try a narrower collar.' :
+        'Lid off · Refill to reseat it. Try a deeper collar with 1–3 mm clearance.'
+      if (seated || pot.fall<.15) return .9
+    } else {
+      ui.pourHint.textContent=pot.left<.1 ? 'Empty · Refill to try another angle.' :
+        !ml ? degrees>=104 ? 'Below the inlet · A lower mount drains more water.' : 'Tip right until water reaches the spout.' :
+        drip ? 'Dribbling · Tilt further. A wider bore or gentler bend helps the stream break free.' :
+        'Clean stream · Tilt back slowly to find the cutoff.'
+    }
     return ml ? drip ? .15 : Math.min(.55,speed*.35) : 0
   }
   return {tick,open(clay,color,finish) {
-    pot=new Pour(clay)
+    pot=new Pour(clay,finish)
     model=view.pourModel(clay,color,finish)
     reset()
     ui.pouring.showModal()

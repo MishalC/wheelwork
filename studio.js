@@ -1,3 +1,4 @@
+import { lidProfile, lidFit } from './lid.js'
 import { fitting, bore } from './fittings.js'
 import { sectors, sector, motif, radiusAt } from './surface.js'
 import { loop, modelingTools } from './tools.js'
@@ -12,6 +13,10 @@ const tau = 2 * Math.PI
 
 // The lathe topology is constant, so only update vertex buffers while throwing.
 export const glazes = { Clear:null, Seafoam:'#409888', Indigo:'#284e99', Honey:'#cc7829', 'Chalk white':'#efe5d3' }
+
+function lidGeometry(l) {
+  return new T.LatheGeometry(lidProfile(l).map(([x,y])=>new T.Vector2(x,y)),80)
+}
 
 const extraRings = footSteps-1
 function clayMesh(piece) {
@@ -151,6 +156,16 @@ function clayMesh(piece) {
     if(original) {
       geometry.index.array.set(original.array)
       geometry.index.needsUpdate=true
+    }
+    if (c.lid) {
+      const lid=new T.Mesh(lidGeometry(c.lid),new T.MeshStandardMaterial({
+        color:(finish && glazes[finish.glaze]) || body,roughness:finish?.coats ? .23 : .55,side:T.DoubleSide}))
+      lid.name='Lid'
+      lid.userData.fitting=true
+      lid.scale.setScalar(1/(100*c.scale))
+      const high=lidFit(c,finish).gap<0 ? c.lid.depth*lid.scale.x : 0
+      lid.position.set(c.ringOffset(64,true),c.height+high,0)
+      mesh.add(lid)
     }
     for(const p of c.parts ?? []) {
       if (p.kind==='Spout') {
@@ -387,14 +402,51 @@ export function studio(clay) {
   let height = clay.height
   return {
     canvas,
+    lidModel(color,output,diameter) {
+      const stage=new T.Scene(), wheel=makeWheel(stage)
+      stage.add(key.clone(),rim.clone(),new T.HemisphereLight(0xfff5eb,0x9e7864,1.3))
+      const clay=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({color,side:T.DoubleSide}))
+      wheel.add(clay)
+      const ctx=output.getContext('2d')
+      const camera=new T.PerspectiveCamera(32,1,.01,60)
+      camera.position.set(0,2.55,4.55)
+      camera.lookAt(0,.15,0)
+      let last
+      return {draw(l,offset,spin) {
+        const stamp=JSON.stringify(l)
+        if (stamp!==last) {
+          last=stamp
+          clay.geometry.dispose()
+          clay.geometry=lidGeometry(l)
+        }
+        const scale=Math.min(.017,2.8/(diameter+44))
+        clay.scale.setScalar(scale)
+        clay.position.set(offset*.28,l.depth*scale,0)
+        wheel.rotation.y=spin
+        const w=canvas.width,h=canvas.height,a=output.width/output.height
+        const size=Math.min(w/a,h)
+        camera.aspect=w/h
+        camera.zoom=size/h
+        camera.updateProjectionMatrix()
+        renderer.render(stage,camera)
+        repaint=true
+        ctx.clearRect(0,0,output.width,output.height)
+        ctx.drawImage(canvas,(w-size*a)/2,(h-size)/2,size*a,size,0,0,output.width,output.height)
+      },dispose() {
+        stage.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()})
+      }}
+    },
     pourModel(piece,color,finish) {
       const model=clayMesh(piece)
       model.update(piece.profile,piece,color,finish)
       model.fitParts(piece,color,finish)
-      const lid=new T.Mesh(new T.CylinderGeometry(piece.section[70][0],piece.section[70][0],.055,64),
+      const lid=model.mesh.getObjectByName('Lid') ?? new T.Mesh(new T.CylinderGeometry(piece.section[70][0],piece.section[70][0],.055,64),
         new T.MeshStandardMaterial({color:0x664431}))
-      lid.position.set(piece.ringOffset(64),piece.height,0)
-      model.mesh.add(lid)
+      if (!piece.lid) {
+        lid.position.set(piece.ringOffset(64),piece.height,0)
+        model.mesh.add(lid)
+      }
+      const seat=lid.position.clone()
       const pivot=(piece.height+piece.bottom)/2
       model.mesh.position.y=-pivot
       const group=new T.Group()
@@ -407,9 +459,22 @@ export function studio(clay) {
       image.width=image.height=640
       const ctx=image.getContext('2d')
       let last
-      return {radius,dispose:model.dispose,render(angle) {
-        if (last===angle) return image
-        last=angle
+      return {radius,dispose:model.dispose,render(angle,fall=0) {
+        const frame=angle+':'+Math.min(1,fall)
+        if (last===frame) return image
+        last=frame
+        lid.position.copy(seat)
+        lid.visible=fall<1
+        lid.rotation.z=-fall*4
+        if (fall && lidFit(piece,finish).label==='Too small') {
+          lid.position.y-=Math.min(piece.actualHeight*.55,fall*fall*30)
+          lid.rotation.z=0
+        } else if (fall) {
+          // Gravity acts down in world space, independent of pot rotation.
+          const down=4.905*fall*fall/(.09*piece.scale)
+          lid.position.x+=down*Math.sin(angle)+fall*1.6
+          lid.position.y+=fall*2-down*Math.cos(angle)
+        }
         group.rotation.z=-angle
         const size=Math.min(canvas.width,canvas.height)
         const w=radius*canvas.width/size,h=radius*canvas.height/size

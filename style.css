@@ -574,3 +574,18 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
 .pourRow { display:flex; align-items:center; gap:14px; margin-bottom:12px }
 #pourDegrees { width:72px }
 #tilt { flex:1; min-width:50px; height:36px; touch-action:none; accent-color:#315f59 }
+#lidWheel { width:min(580px,95%); max-height:94dvh; overflow:auto; padding:20px }
+#lidPreview { width:100%; max-height:32dvh; object-fit:contain; background:#f3e3cb; border-radius:14px }
+#lidDimensions label { display:grid; grid-template-columns: minmax(115px,1fr) 1.4fr 46px; align-items:center; min-height:36px; gap:8px }
+#lidDimensions input { min-width:0; width:100%; accent-color:#31655a }
+#lidDimensions output { text-align:right; font-variant-numeric:tabular-nums }
+#lidRead { color:#28574e; font-weight:600 }
+#centerLid { touch-action:none; user-select:none }
+#centerLid[hidden] { display:none }
+#saveLid,#startLesson { background:#335e54; color:white }
+#lessonSteps { padding:0 12px 0 26px; max-height:40dvh; overflow:auto; line-height:1.5 }
+#lessonSteps li { margin:0 0 10px; padding-left:4px }
+#lessonSteps li::marker { color:#994c28; font-weight:700 }
+#endLesson[hidden] { display:none }
+@media(max-width:1200px){ #info { display:none } .device { gap:6px } }
+@media(max-width:760px){ #learn { padding:6px 8px } #fps {display:none} }

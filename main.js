@@ -1,3 +1,4 @@
+import { lessonBook } from './lessons.js'
 import { tablet, thumb } from './tablet.js'
 import { sector, radiusAt, handContacts } from './surface.js'
 import { finishing } from './finish.js'
@@ -12,6 +13,13 @@ const game = new Throwing()
 const view = studio(game.clay)
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]))
 const touch=tablet(ui,game)
+const book=lessonBook(ui,()=>{
+  keys.clear()
+  game.reset('Lump')
+  chooseTool('Hands')
+  game.wheel.set(45)
+  game.moisture=.6
+})
 const dialog = ui.controls
 const modal = () => document.querySelector('dialog[open]')
 const vibrate = feedback(ui, getPad)
@@ -515,7 +523,13 @@ let prev = 0, last = {}, held = [], lastInput = 0
 function shortcuts(pad, dt, paused) {
   const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
   const tapped = i => down[i] && !held[i]
-  if (document.hasFocus() && ui.pouring.open) {
+  if (document.hasFocus() && ui.book.open) {
+    book.shortcuts(tapped)
+  } else if (document.hasFocus() && ui.lidWheel.open) {
+    if (tapped(1)) ui.lidWheel.close()
+    else if (tapped(2)) ui.restartLid.click()
+    else if (tapped(0)) ui.saveLid.click()
+  } else if (document.hasFocus() && ui.pouring.open) {
     if (tapped(1)) ui.pouring.close()
     else if (tapped(0)) ui.refill.click()
   } else if (document.hasFocus() && ui.bench.open) {
@@ -548,10 +562,14 @@ function shortcuts(pad, dt, paused) {
   } else if (document.hasFocus() && ui.gallery.open) {
     if (tapped(1)) ui.gallery.close()
     else if (tapped(0)) ui.newLump.click()
-    else if (tapped(7) || tapped(12) || tapped(13) || tapped(2) || tapped(3) || tapped(4) || tapped(5)) {
+    else if (tapped(6) || tapped(7) || tapped(12) || tapped(13) || tapped(2) || tapped(3) || tapped(4) || tapped(5)) {
       const pieces = [...ui.pieces.querySelectorAll('.actions button:first-child')]
       const selected = pieces.find(btn=>btn === document.activeElement) ?? pieces[0]
-      if (tapped(7)) {
+      if (tapped(6)) {
+        const lid=selected?.parentElement.querySelector('[data-lid]')
+        if (lid) lid.click()
+        else ui.pairHint.textContent='Choose an unfired pot with a spout to throw a lid.'
+      } else if (tapped(7)) {
         const test=selected?.parentElement.querySelector('[data-pour]')
         if (test) test.click()
         else ui.pairHint.textContent='Choose a fired, uncracked pot with a spout.'
@@ -582,7 +600,8 @@ function shortcuts(pad, dt, paused) {
     if (finish.wire) finish.cancel()
     else finish.begin()
   } else if (!paused && !finish.wire) {
-    if (tapped(8)) nextPattern()
+    if (tapped(8) && game.tool==='Hands') ui.learn.click()
+    else if (tapped(8)) nextPattern()
     if ((tapped(9) && game.tool==='Hands') || tapped(17)) ui.shelf.click()
     else if (tapped(9)) switchSide()
     if (tapped(0) && !game.clay.failure) game.wheel.toggle()
@@ -643,6 +662,7 @@ view.animate(time => {
   }
   if (ui.kiln.open && keys.has('KeyD')) buttons.right = .55
   const kilnForce = document.hasFocus() && !document.hidden ?
+    ui.lidWheel.open ? finish.lids.tick(dt,buttons,analog(-(pad?.axes[3] ?? 0),.15)) :
     ui.pouring.open ? finish.pour.tick(dt,buttons) : ui.bench.open ? finish.bench.tick(dt,buttons,pad) : ui.joining.open ? finish.joinControl(dt,buttons) : ui.kiln.open ? finish.control(dt,buttons) : 0 : 0
   const thumbs=touch.enabled && !paused && !finish.wire ? touch.input() : null
   const input = paused ? {left: 0, right: 0, lift: 0} : drag ? mouseInput() : thumbs ?? buttons
@@ -663,6 +683,7 @@ view.animate(time => {
       game.wheel.rpm>0 && !game.waitForRelease && !game.openedWithRight) : null
   showState(pad, input, contacts)
   touch.update(contacts,finish.wire,paused)
+  if (!finish.wire) book.update(game,pad,touch.enabled,dual())
   // Resizing clears the WebGL buffer. Adapt before drawing so the wheel stays visible.
   const fps = meter(time)
   if (fps != null && !paused) {
@@ -674,8 +695,8 @@ view.animate(time => {
   finish.afterRender()
   vibrate(pad, time, {
     contacts,
-    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.pouring.open || ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
-    tool: ui.pouring.open || ui.bench.open || ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
+    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
+    tool: ui.lidWheel.open || ui.pouring.open || ui.bench.open || ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right
   })
 })

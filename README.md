@@ -110,9 +110,19 @@ Finish throwing, trimming and any body joins first. Save the pot. On the shelf, 
 - Inspect the bond, then press Cross to save. Square returns to shaping and Circle cancels. Mouse and touch players can use the sliders and hold button.
 - To make a teapot, reopen the handled copy and add the spout. One part of each kind fits on opposite sides. Each can be reshaped and reattached. Weak joints can crack in the kiln. Attachments receive glaze and export as separate meshes in the same GLB. The spout has a hollow bore.
 
+## Learn from a lump
+
+Choose Learn, or press Create with Hands active. D-pad left/right browses Pot, Vase, Plate, Teapot and Cup. Up/down scrolls the instructions. Circle closes the guide without changing your work. Cross starts a fresh lump with live hints based on your wall profile. Open Learn again and press Square to stop coaching without losing the piece. These are suggested shapes, so you can cut and save at any time.
+
+## Throw a teapot lid
+
+Choose an unfired spouted pot on the shelf and press L2. Match L2 and R2 to center the lid blank on its own wheel. Release, then use R2 to widen and L2 to narrow the locating collar. Left stick up/down changes dome height, left/right shapes the knob and right stick up/down adjusts collar depth. Touch players can hold Center and use the four sliders. Try a 9–12 mm collar depth with the diameter 2–3 mm smaller than the measured neck. Square restarts, Circle cancels and Cross saves a separate copy.
+
+Fire the copy to see its fit. Both pieces shrink 10% in this game. Each glaze coat uses another 0.4 mm of diametral clearance at the seating edges. The model estimates when the lid slips from its depth, clearance, rim overlap and top height. A tight collar rides above the mouth. A very small lid can drop inside. Once uncovered, water can spill over the rim. Refill resets the test. Open the unfired copy to throw a replacement.
+
 ## Test a pour
 
-On the shelf, choose an uncracked fired pot with a spout. Press R2 or select **Pour test**. Move the left stick right to tip, left to return, and release to hold an angle. Q/E and the tilt slider also work. Cross refills and Circle returns to the shelf. The test adds a temporary vented lid and starts at 75% of estimated cavity capacity. It leaves your saved piece unchanged.
+On the shelf, choose an uncracked fired pot with a spout. Press R2 or select **Pour test**. Move the left stick right to tip, left to return, and release to hold an angle. Q/E and the tilt slider also work. Cross refills and Circle returns to the shelf. The test uses your handmade lid or supplies a temporary vented lid and starts at 75% of estimated cavity capacity. It leaves your saved piece unchanged.
 
 Try a shallow tilt and increase it slowly. The simulation estimates the horizontal water level inside the tilted pot, flow over the spout crest, and separation at the lip. Reach, rise, bend, mount and bore all matter. Compare clean and dribbled millilitres. The test approximates steady flow and ignores sloshing and leaks.
 
@@ -159,7 +169,7 @@ If the picker is empty or output fails, close other games and controller softwar
 
 ## Model and tests
 
-One scene unit represents 10 cm. During opening, a volume-corrected profile rolls the center down to a protected floor. During pulling, the wall is modeled as 64 bands of clay with fixed shares of the available material. As the two fingers rise, pinching reduces local cross-sectional area. Signed frustum volumes set band heights, including compensation for the rounded lip. Unequal pressure shifts the radius. Each band carries the material above it. A simplified yield threshold combines load, wall thickness, centrifugal force and clay wetness. Sustained overload shortens and spreads the weak bands and displaces the stack above them sideways. Circular sections keep their volume as they lean. This is a game approximation without tearing or free-form folds. Surface grain and small irregularities are visual.
+One scene unit represents 10 cm. During opening, a volume-corrected profile rolls the center down to a protected floor. During pulling, the wall is modeled as 64 bands of clay with fixed shares of the available material. As the two fingers rise, pinching reduces local cross-sectional area. Signed frustum volumes set band heights, including compensation for the rounded lip. Unequal pressure shifts the radius. Each band carries the material above it. A simplified yield threshold combines load, wall thickness, centrifugal force and clay wetness. Sustained overload shortens and spreads the weak bands and displaces the stack above them sideways. Circular sections keep their volume as they lean. This is a game approximation with localized tearing and simplified folds. Surface grain and small irregularities are visual.
 
 Run `npm run standalone` to create the self-contained `dist/Bhoomi.html` with the standard studio. Run `npm test` for model and input tests, or `npm run build` for a production build.
 
