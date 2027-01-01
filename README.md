@@ -4,6 +4,8 @@ A Three.js pottery wheel for laptops and iPad. Center a wobbling lump, open it a
 
 Play it at https://mishalc.github.io/wheelwork/ in desktop Chrome or Edge, or in Safari on iPad.
 
+[Game design spec and roadmap](docs/game-design.md) — planned mechanics, priorities and acceptance criteria.
+
 ## Play by touch on iPad
 
 Open [Bhoomi with touch controls](https://mishalc.github.io/wheelwork/?touch=1). The regular link also detects touchscreens. **Controls → Touch layout** lets you change the layout. Rotate the iPad to use either orientation.
