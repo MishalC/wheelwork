@@ -27,7 +27,8 @@ try {
 } catch { stop('The tests or the build failed.') }
 
 // Stamp the page and version.json with the same value. Open tabs compare the
-// two to find a new release, so they always ship together.
+// two to find a new release, so they always ship together. The source commit shows
+// which code is live, and lets this script tell its own release from the last one.
 const html = await readFile('dist/Bhoomi.html', 'utf8')
 const version = createHash('sha256').update(html).digest('hex').slice(0,16)
 const page = html.replace('<head>', '<head>\n  <meta name="wheelwork-build" content="' + version + '">')
@@ -35,7 +36,7 @@ if (page === html) stop('The built page has no <head>.')
 // Cloudflare serves only what is in site/.
 const files = {
   'index.html': page,
-  'version.json': JSON.stringify({ version }) + '\n'
+  'version.json': JSON.stringify({ version, source }) + '\n'
 }
 const config = {
   name:worker,
@@ -76,7 +77,8 @@ for (let tries = 0; tries < 60; tries++) {
   await new Promise(resolve => setTimeout(resolve, 5000))
   try {
     const response = await fetch(site + 'version.json?check=' + Date.now(), { cache:'no-store' })
-    if (response.ok && (await response.json()).version === version) {
+    const live = response.ok && await response.json()
+    if (live && live.version === version && live.source === source) {
       console.log('Live at ' + site)
       process.exit()
     }
