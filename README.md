@@ -245,7 +245,7 @@ Cloudflare serves the game at https://bhumi.playmala.workers.dev/ and deploys ev
 2. Run `npm run release -- --dry-run` to run the tests, build the game and see which version would go out.
 3. Run `npm run release` to publish. It finishes when the live site serves the new version, usually within a few minutes.
 
-The script stops if you have uncommitted changes, if your copy differs from `main` on GitHub, or if a test fails. To go back to an earlier version, revert the change on `main` and publish again. The look from before the Bhūmi design is tagged `classic-look`.
+The script stops if you have uncommitted changes, if your copy differs from `main` on GitHub, or if a test fails. To go back to an earlier version, revert the change on `main` and publish again. The look from before the Bhūmi design is commit `9529f95`.
 
 If a release does not appear, open the `bhumi` Worker in the Cloudflare dashboard and check its latest build.
 
