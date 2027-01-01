@@ -316,6 +316,11 @@ export class Clay {
     return { r: outer, offset: mix(this.ringOffset(i), this.ringOffset(i+1), index-i), y: sample(start + i, 1, 1), gauge: outer - inner }
   }
 
+  wallMM(i,local=true) {
+    const gauge=this.section[start+i][0]-this.section[154-i][0]-(local ? this.maxCuts[i] : 0)
+    return (gauge-this.wallVariation(gauge))*100*this.scale
+  }
+
   // Estimate vertical compression from the volume carried above each ring
   // divided by its supporting area. A thin shell also buckles more easily
   // and spinning pushes wide walls outward. These are game-scale yield
@@ -333,12 +338,12 @@ export class Clay {
       const radius = this.mean[i]
       const area = this.fixedSection ? this.section[start+i][0]**2-this.section[154-i][0]**2 :
         originalArea[i] * Math.exp(-this.strain[i])
-      const thickness = Math.max(.002, this.fixedSection ? this.section[start+i][0]-this.section[154-i][0] :
-        area / (2 * radius) - this.innerCut[i] - this.outerCut[i])
       const head = scale * capacity * above[i] / (Math.PI * area)
-      const thin = (.13 / (thickness-this.wallVariation(thickness))) ** 1.5
+      const thin = (13 / Math.max(.2,this.wallMM(i,false))) ** 1.5
       const centrifugal = spin * (radius * scale) ** 2
-      load[i] = (.18 + .18 * head + .4 * thin + .5 * centrifugal) / strength
+      // Narrow cylinders resist buckling better than broad unsupported walls.
+      const span = mix(clamp((radius/.89)**3,.075,1),1,soft)
+      load[i] = (.18 + span*(.18 * head + .4 * thin) + .5 * centrifugal) / strength
       if (load[i] > peak) {
         peak = load[i]
         index = i
@@ -434,9 +439,11 @@ export class Clay {
       const brush = Math.exp(-.5 * ((u - hand) / width) ** 2) * anchor
       // Logarithmic strain accumulates with distance travelled, not time
       // spent holding the triggers. Roll off as the wall becomes fragile.
-      const limit = 1.16
-      const give = clamp((limit - this.strain[i]) / .45, 0, 1)
-      this.strain[i] = Math.min(limit, this.strain[i] + .32 * pull * brush * give / width)
+      const mm=this.wallMM(i)
+      const give=.16+.84*smooth(clamp((mm-1.5)/6.5,0,1))
+      const stretch=.32*pull*brush*give/width
+      this.strain[i]+=stretch
+      if (mm<3) this.lean[i]=Math.min(.16,this.lean[i]+stretch*(3-mm)*.12)
       let force=shape*brush
       if (hands) {
         const contact=h=>anchor*Math.exp(-.5*((u-h)/width)**2)
@@ -445,6 +452,13 @@ export class Clay {
       next[i] += force*dt*.39*slip
     }
     this.applyRadius(next, dt)
+    const tear=1.25+.25*pressure+.8*(this.water-.4)
+    for (let i=1;i<=N && !this.failure;i++) {
+      if (Math.abs(i/N-hand)<2*width && this.wallMM(i)<tear) {
+        this.failure='Wall torn'
+        this.hand=i/N
+      }
+    }
     return true
   }
 
@@ -489,8 +503,8 @@ export class Clay {
       // Nearby clay shares a little of the load. Limit the inside bore,
       // outside diameter and radial thickness without discarding material.
       const a = originalArea[i] * Math.exp(-this.strain[i])
-      const low = Math.max(a / 1.20, (.10 + Math.sqrt(.10 ** 2 + a)) / 2)
-      const high = Math.min(a / .12, (1.46 + Math.sqrt(1.46 ** 2 - a)) / 2)
+      const low = Math.max(.2, a / 1.20, (.10 + Math.sqrt(.10 ** 2 + a)) / 2)
+      const high = (1.46 + Math.sqrt(1.46 ** 2 - a)) / 2
       const avg = (next[i-1] + (next[i+1] ?? next[i])) / 2
       this.mean[i] = clamp(mix(next[i], avg, Math.min(.48, dt * 10)), low, high)
     }

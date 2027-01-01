@@ -1,3 +1,4 @@
+import { pourStation } from './pouring.js'
 import { workbench } from './workbench.js'
 import { Join, edge, fit, drawJoin } from './join.js'
 import { splitBody, slab } from './split.js'
@@ -597,6 +598,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     ui.joinReading.classList.toggle('over',done ? j.strength<.75 : !seat && force>.68)
     return force*(seat ? .75 : .5+.2*Math.cos(j.turn*2))
   }
+  const pour=pourStation(ui,view)
   const bench=workbench(ui,view,colors,(piece,body,name)=>{
     const preview=document.createElement('canvas')
     preview.width=preview.height=320
@@ -638,6 +640,8 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
             return btn
           }
           button(item.finish ? 'Inspect' : 'Glaze & fire', () => kiln(item, clay))
+          if (item.finish && item.finish.crack==null && clay.parts?.some(p=>p.kind==='Spout'))
+            button('Pour test',()=>pour.open(clay,colors[item.body],item.finish)).dataset.pour='yes'
           if (!item.finish) {
             const edit=button('Handle / spout',()=>bench.open(clay,item.body))
             edit.dataset.bench='yes'
@@ -715,7 +719,7 @@ export function finishing(ui, game, view, touch, colors, getBody, openCopy, newL
     ui.gallery.close()
   }
   return {
-    bench, joinControl,
+    pour, bench, joinControl,
     control(dt,input) { return controlKiln?.(dt,input) ?? 0 },
     get wire() { return wire },
     begin, cancel,

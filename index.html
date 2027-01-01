@@ -218,11 +218,25 @@
     <small>Bhoomi</small>
     <h2>My shelf</h2>
     <p>Saved in this browser on this device. Export a GLB for a separate 3D copy.</p>
-    <p id="shelfPad" hidden>↕ Choose · L1 Handle / spout · R1 Pair halves · △ Rework · □ Glaze or inspect · ○ Back</p>
+    <p id="shelfPad" hidden>↕ Choose · L1 Handle / spout · R1 Pair halves · △ Rework · □ Glaze or inspect · R2 Pour · ○ Back</p>
     <p id="pairHint" role="status"></p>
     <div id="pieces"></div>
     <p role="status" id="shelfStatus"></p>
     <button class="primary" id="newLump">Start a new lump <span id="lumpKey"></span></button>
+  </dialog>
+  <dialog id="pouring" aria-labelledby="pourTitle">
+    <form method="dialog"><button aria-label="Close pour test">✕</button></form>
+    <small>Vented test lid · ¾ full at refill</small>
+    <h2 id="pourTitle">Pour test</h2>
+    <canvas id="pourView" width="840" height="500" aria-label="Tilted teapot and water flow"></canvas>
+    <div id="pourStats"></div>
+    <p id="pourHint"></p>
+    <div class="pourRow">
+      <label for="tilt" id="pourDegrees">Tilt 0°</label>
+      <input id="tilt" type="range" min="0" max="105" step="0.1" value="0">
+      <button id="refill">Refill</button>
+    </div>
+    <small>Left stick ↔ or Q / E to tilt · Release to hold · ✕ Refill · ○ Back</small>
   </dialog>
   <dialog id="bench" aria-labelledby="partTitle">
     <form method="dialog"><button aria-label="Cancel attachment">✕</button></form>

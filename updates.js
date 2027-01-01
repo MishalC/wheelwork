@@ -20,7 +20,7 @@ export function restore(data) {
     !valid(data.water ?? .4, .4, 1) ||
     (data.lean !== undefined && (!Array.isArray(data.lean) || data.lean.length !== clay.mean.length ||
       !data.lean.every(x => valid(x,0,.16)))) ||
-    !data.mean.every(x => valid(x,.2,1.46)) || !data.strain.every(x => valid(x,-.2,1.16)) ||
+    !data.mean.every(x => valid(x,.2,1.46)) || !data.strain.every(x => valid(x,-.2,6)) ||
     !data.paint.every(x => x === null || Object.values(pigments).includes(x))) throw Error('Incompatible clay state')
   const state = pack(data)
   if (state.parts && !validParts(state.parts)) throw Error('Invalid attachments')
@@ -31,7 +31,7 @@ export function restore(data) {
       ![state.innerCut,state.outerCut].every(a=>rings(a,x=>valid(x,0,1))) ||
       ![state.innerPattern,state.outerPattern].every(a=>rings(a,x=>patterns.includes(x))) ||
       !rings(state.innerPaint,x=>x===null || Object.values(pigments).includes(x)) ||
-      !['','Wall folded','Slumped','Cut through'].includes(state.failure)) throw Error('Invalid surface')
+      !['','Wall folded','Slumped','Wall torn','Cut through'].includes(state.failure)) throw Error('Invalid surface')
   const grid=(rows,n,check)=>Array.isArray(rows) && rows.length===n && rows.every(row=>
     row===null || (Array.isArray(row) && row.length===sectors && row.every(check)))
   const ink=v=>v===null || Object.values(pigments).includes(v)

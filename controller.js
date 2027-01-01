@@ -154,9 +154,14 @@ export function feedback(ui, getPad) {
       else resistance(0)
       return
     }
+    const previous=cues
     cues = state.contacts && {
-      left:handCue(state.contacts.left,time,cues?.left),
-      right:handCue(state.contacts.right,time,cues?.right)
+      left:handCue(state.contacts.left,time,previous?.left),
+      right:handCue(state.contacts.right,time,previous?.right)
+    }
+    if (!cues && state.tool==='Hands' && state.pressure && state.gauge<.05) {
+      const warning=handCue({pressure:state.pressure,mm:100*state.gauge,thin:true},time,previous?.left)
+      cues={left:warning,right:warning}
     }
     rumble.update(motor, time, {...state,cues}, ui.wheelMix.value / 100, ui.clayMix.value / 100)
     if (cues) resistance(cues.left.force,cues.right.force)

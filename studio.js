@@ -387,6 +387,41 @@ export function studio(clay) {
   let height = clay.height
   return {
     canvas,
+    pourModel(piece,color,finish) {
+      const model=clayMesh(piece)
+      model.update(piece.profile,piece,color,finish)
+      model.fitParts(piece,color,finish)
+      const lid=new T.Mesh(new T.CylinderGeometry(piece.section[70][0],piece.section[70][0],.055,64),
+        new T.MeshStandardMaterial({color:0x664431}))
+      lid.position.set(piece.ringOffset(64),piece.height,0)
+      model.mesh.add(lid)
+      const pivot=(piece.height+piece.bottom)/2
+      model.mesh.position.y=-pivot
+      const group=new T.Group()
+      group.add(model.mesh)
+      const preview=new T.Scene()
+      preview.add(group,key.clone(),rim.clone(),new T.HemisphereLight(0xfff5eb,0x9e7864,1.3))
+      const box=new T.Box3().setFromObject(group,true)
+      const radius=1.04*Math.hypot(Math.max(-box.min.x,box.max.x),Math.max(-box.min.y,box.max.y))
+      const image=document.createElement('canvas')
+      image.width=image.height=640
+      const ctx=image.getContext('2d')
+      let last
+      return {radius,dispose:model.dispose,render(angle) {
+        if (last===angle) return image
+        last=angle
+        group.rotation.z=-angle
+        const size=Math.min(canvas.width,canvas.height)
+        const w=radius*canvas.width/size,h=radius*canvas.height/size
+        const camera=new T.OrthographicCamera(-w,w,h,-h,.01,60)
+        camera.position.z=10
+        renderer.render(preview,camera)
+        repaint=true
+        ctx.clearRect(0,0,640,640)
+        ctx.drawImage(canvas,(canvas.width-size)/2,(canvas.height-size)/2,size,size,0,0,640,640)
+        return image
+      }}
+    },
     endWorkbench() {
       workSample?.dispose()
       workSample=null
@@ -514,7 +549,7 @@ export function studio(clay) {
       const turn = trim ? T.MathUtils.smoothstep(trim.flip,0,1) : 0
       elevation = T.MathUtils.damp(elevation, T.MathUtils.lerp(angleDegrees,62,turn), 10, dt)
       const angle = T.MathUtils.degToRad(elevation)
-      const normalDistance = (8.6 + 2.65*t + Math.max(0, Math.sin(angle)-.55)*2.6) * Math.max(1, (cut ? 1.68 : 1.85) / camera.aspect)
+      const normalDistance = (8.6 + 2.65*t + 2.6*Math.max(0,height-2.8) + Math.max(0, Math.sin(angle)-.55)*2.6) * Math.max(1, (cut ? 1.68 : 1.85) / camera.aspect)
       const distance = T.MathUtils.lerp(normalDistance,6.4*Math.max(.75,scale)*Math.max(1,1.68/camera.aspect),turn)
       const target = T.MathUtils.lerp(.56*Math.max(height,1)-.58,height-.42*scale,turn)
       camera.position.set(0, target + Math.sin(angle)*distance, Math.cos(angle)*distance)

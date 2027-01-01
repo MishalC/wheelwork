@@ -566,3 +566,11 @@ button.primary, button.primary:hover:not(:disabled) { background: #914321; color
   .benchGrid { grid-template-columns:1fr; gap:10px }
   .partModel { width:min(100%,32vh); margin:auto }
 }
+
+#pouring { width:min(720px,95%); max-height:95dvh; overflow:auto; padding:clamp(14px,3vh,28px) }
+#pourView { display:block; margin:auto; width:100%; max-height:48dvh; object-fit:contain; background:linear-gradient(#f5e6ce,#efdbc1); border-radius:16px }
+#pourStats { font-variant-numeric:tabular-nums; color:#235855; margin-top:12px; font-weight:650 }
+#pourHint { min-height:2.4em; margin:8px 0 }
+.pourRow { display:flex; align-items:center; gap:14px; margin-bottom:12px }
+#pourDegrees { width:72px }
+#tilt { flex:1; min-width:50px; height:36px; touch-action:none; accent-color:#315f59 }

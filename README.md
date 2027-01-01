@@ -108,7 +108,17 @@ Finish throwing, trimming and any body joins first. Save the pot. On the shelf, 
 - L1 or R1 switches between a handle and a hollow spout. Move the left stick sideways for reach and vertically for rise. The right stick controls bend and placement. L2 thins the clay and R2 thickens it.
 - Press Cross to separate the attachment from the pot. Use R2 at about 60% to score the vessel, score the attachment and apply slip. Release after each step. Match L2 and R2 and pull the left stick down to seat the part. Release, then use R2 for the rib pass.
 - Inspect the bond, then press Cross to save. Square returns to shaping and Circle cancels. Mouse and touch players can use the sliders and hold button.
-- To make a teapot, reopen the handled copy and add the spout. One part of each kind fits on opposite sides. Each can be reshaped and reattached. Weak joints can crack in the kiln. Attachments receive glaze and export as separate meshes in the same GLB. The spout has a bore, without liquid simulation.
+- To make a teapot, reopen the handled copy and add the spout. One part of each kind fits on opposite sides. Each can be reshaped and reattached. Weak joints can crack in the kiln. Attachments receive glaze and export as separate meshes in the same GLB. The spout has a hollow bore.
+
+## Test a pour
+
+On the shelf, choose an uncracked fired pot with a spout. Press R2 or select **Pour test**. Move the left stick right to tip, left to return, and release to hold an angle. Q/E and the tilt slider also work. Cross refills and Circle returns to the shelf. The test adds a temporary vented lid and starts at 75% of estimated cavity capacity. It leaves your saved piece unchanged.
+
+Try a shallow tilt and increase it slowly. The simulation estimates the horizontal water level inside the tilted pot, flow over the spout crest, and separation at the lip. Reach, rise, bend, mount and bore all matter. Compare clean and dribbled millilitres. The test approximates steady flow and ignores sloshing and leaks.
+
+## Pull past the old limit
+
+Release the triggers at the rim, lower your hands and pull again. Resistance builds below 8 mm. Below 5 mm, supported controllers pulse while you press. Below 3 mm the wall can wobble and tear near 1.5 mm, sooner with wet clay or heavy pressure. Broad or top-heavy forms may slump first. Square undoes a failed stroke.
 - Copies with attachments stay off the throwing wheel. Rework the original if you want to change the body.
 
 ## Join two unfired halves

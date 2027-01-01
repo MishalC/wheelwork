@@ -286,7 +286,8 @@ export class Throwing {
       this.pressing = false
     } else if (changed) this.pressing = true
 
-    if (this.clay.failure) this.wheel.set(0)
+    if (changed && this.clay.failure==='Wall torn') this.collapse('Wall torn',this.clay.hand*64)
+    else if (this.clay.failure) this.wheel.set(0)
     else if (!opening) this.loadWall(dt,left,right,lift,work)
 
     // Gravity continues between strokes, including with the motor off.

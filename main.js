@@ -88,6 +88,10 @@ ui.settings.onclick = () => {
   dialog.showModal()
 }
 addEventListener('keydown', e => {
+  if (ui.pouring.open && ['KeyQ','KeyE'].includes(e.code)) {
+    keys.add(e.code)
+    return
+  }
   if (!e.repeat && ui.kiln.open && !ui.manual.hidden && ['KeyA','KeyD','KeyS','KeyW'].includes(e.code)) {
     keys.add(e.code)
     return
@@ -422,6 +426,8 @@ function showState(pad, input, contacts) {
       'Hands apart · align the blue and gold guides to pull. L3 wets, R3 changes tools.' :
       'Hold L1 + R1. Squeeze both triggers and raise both sticks together. L3 wets, R3 changes tools.'
   }
+  if (!opening && game.tool==='Hands' && gauge*clay.scale<.05)
+    hint=gauge*clay.scale<.03 ? 'Tear risk · Release the clay now.' : 'Thin wall · Move to thicker clay before pulling again.'
   if (contacts && (contacts.left.thin || contacts.right.thin)) {
     const side = contacts.left.thin && contacts.right.thin ? 'both triggers' : contacts.left.thin ? 'L2' : 'R2'
     hint = 'Thin wall · Ease off ' + side + ' and move to thicker clay.'
@@ -430,6 +436,7 @@ function showState(pad, input, contacts) {
     label(ui.stage, 'Throw lost')
     label(ui.title, clay.failure)
     const reason = clay.failure === 'Slumped' ? 'The wall could no longer support its weight.' :
+      clay.failure === 'Wall torn' ? 'The clay stretched too thin and tore.' :
       clay.failure === 'Cut through' ? 'The tool pierced the wall.' : 'Pressure stayed in one spot too long.'
     hint = reason + (pad ? ' Square to undo or Triangle to reset.' : ' Z to undo or R to reset.')
   }
@@ -508,7 +515,10 @@ let prev = 0, last = {}, held = [], lastInput = 0
 function shortcuts(pad, dt, paused) {
   const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
   const tapped = i => down[i] && !held[i]
-  if (document.hasFocus() && ui.bench.open) {
+  if (document.hasFocus() && ui.pouring.open) {
+    if (tapped(1)) ui.pouring.close()
+    else if (tapped(0)) ui.refill.click()
+  } else if (document.hasFocus() && ui.bench.open) {
     finish.bench.shortcuts(tapped)
   } else if (document.hasFocus() && ui.joining.open) {
     if (tapped(1)) ui.joining.close()
@@ -538,10 +548,14 @@ function shortcuts(pad, dt, paused) {
   } else if (document.hasFocus() && ui.gallery.open) {
     if (tapped(1)) ui.gallery.close()
     else if (tapped(0)) ui.newLump.click()
-    else if (tapped(12) || tapped(13) || tapped(2) || tapped(3) || tapped(4) || tapped(5)) {
+    else if (tapped(7) || tapped(12) || tapped(13) || tapped(2) || tapped(3) || tapped(4) || tapped(5)) {
       const pieces = [...ui.pieces.querySelectorAll('.actions button:first-child')]
       const selected = pieces.find(btn=>btn === document.activeElement) ?? pieces[0]
-      if (tapped(4)) {
+      if (tapped(7)) {
+        const test=selected?.parentElement.querySelector('[data-pour]')
+        if (test) test.click()
+        else ui.pairHint.textContent='Choose a fired, uncracked pot with a spout.'
+      } else if (tapped(4)) {
         const edit=selected?.parentElement.querySelector('[data-bench]')
         if (edit) edit.click()
         else ui.pairHint.textContent='Choose an unfired piece to add attachments.'
@@ -629,7 +643,7 @@ view.animate(time => {
   }
   if (ui.kiln.open && keys.has('KeyD')) buttons.right = .55
   const kilnForce = document.hasFocus() && !document.hidden ?
-    ui.bench.open ? finish.bench.tick(dt,buttons,pad) : ui.joining.open ? finish.joinControl(dt,buttons) : ui.kiln.open ? finish.control(dt,buttons) : 0 : 0
+    ui.pouring.open ? finish.pour.tick(dt,buttons) : ui.bench.open ? finish.bench.tick(dt,buttons,pad) : ui.joining.open ? finish.joinControl(dt,buttons) : ui.kiln.open ? finish.control(dt,buttons) : 0 : 0
   const thumbs=touch.enabled && !paused && !finish.wire ? touch.input() : null
   const input = paused ? {left: 0, right: 0, lift: 0} : drag ? mouseInput() : thumbs ?? buttons
   if (!paused && !finish.wire) {
@@ -660,8 +674,8 @@ view.animate(time => {
   finish.afterRender()
   vibrate(pad, time, {
     contacts,
-    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
-    tool: ui.bench.open || ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
+    wobble:(game.clay.mountOffset || game.clay.eccentricity)/initialOffset, angle: rotation, rpm: ui.pouring.open || ui.bench.open || ui.kiln.open || ui.joining.open ? 0 : game.wheel.rpm, paused:paused && !kilnForce, pressure:kilnForce || pressure, gauge: finish.wire ? .44 : (game.clay.contact.gauge || .48) * game.clay.scale,
+    tool: ui.pouring.open || ui.bench.open || ui.joining.open || finish.wire ? 'Rib' : game.clay.open < 1 ? 'Hands' : game.tool, moisture: game.moisture,
     lifting: input.lift > 0 && input.left && input.right
   })
 })
