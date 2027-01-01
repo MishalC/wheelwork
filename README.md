@@ -2,13 +2,13 @@
 
 A Three.js pottery wheel for laptops and iPad. Center a wobbling lump, open it and draw up the walls.
 
-Play it at https://mishalc.github.io/wheelwork/ in desktop Chrome or Edge, or in Safari on iPad.
+Play it at https://bhumi.playmala.workers.dev/ in desktop Chrome or Edge, or in Safari on iPad.
 
 [Game design spec and roadmap](docs/game-design.md) — planned mechanics, priorities and acceptance criteria.
 
 ## Play by touch on iPad
 
-Open [Bhoomi with touch controls](https://mishalc.github.io/wheelwork/?touch=1). The regular link also detects touchscreens. **Controls → Touch layout** lets you change the layout. Rotate the iPad to use either orientation.
+Open [Bhoomi with touch controls](https://bhumi.playmala.workers.dev/?touch=1). The regular link also detects touchscreens. **Controls → Touch layout** lets you change the layout. Rotate the iPad to use either orientation.
 
 1. Choose a form and weight. Hold the wobbling lump until centered. Lift your finger and hold again to open it.
 2. Drag upward from the base to pull up the wall, inward to narrow it or outward to widen it. For separate hands, rest your thumbs on the inside and outside pads. Slide inward to add pressure and outward to ease off. Move each thumb vertically to change its height. Release pressure when a guide turns red. Finger input uses visual warnings.
@@ -239,15 +239,15 @@ Optional Blender environment: export the surroundings as `public/studio.glb` (Bl
 
 ## Publishing
 
-GitHub Pages serves the game from the `gh-pages` branch. The `main` branch is published to the site root and the `v2` branch to https://mishalc.github.io/wheelwork/v2/. Releasing one leaves the other unchanged. Both show the same saved pots. To publish, you need write access to this repository.
+Cloudflare serves the game at https://bhumi.playmala.workers.dev/ and deploys every push to the `release` branch. To publish, you need write access to this repository. You do not need a Cloudflare login.
 
-1. Commit your change and push it to `main` or `v2`.
+1. Commit your change and push it to `main`.
 2. Run `npm run release -- --dry-run` to run the tests, build the game and see which version would go out.
 3. Run `npm run release` to publish. It finishes when the live site serves the new version, usually within a few minutes.
 
-The script stops if you have uncommitted changes, if your copy matches neither branch on GitHub, or if a test fails. To go back to an earlier version, revert the change on its branch and publish again.
+The script stops if you have uncommitted changes, if your copy differs from `main` on GitHub, or if a test fails. To go back to an earlier version, revert the change on `main` and publish again. The look from before the Bhūmi design is tagged `classic-look`.
 
-If Pages is ever turned off, open the repository's Settings, choose Pages, and deploy from the `gh-pages` branch and the root folder.
+If a release does not appear, open the `bhumi` Worker in the Cloudflare dashboard and check its latest build.
 
 ### Updates in open tabs
 

@@ -1,30 +1,25 @@
-// Publish the game to GitHub Pages: check, test, build, then push the built
-// files to the gh-pages branch and wait until the live site serves them.
-// The main branch goes to the site root and the v2 branch to /v2/. Each release
-// replaces only its own version and keeps the other one as it is.
+// Publish the game to Cloudflare: check, test, build, then push the built files
+// to the release branch. Cloudflare deploys every push to that branch. Wait until
+// the live site serves the new version.
 // `npm run release -- --dry-run` does everything except push.
 import { execFileSync, execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
-const home = 'https://mishalc.github.io/wheelwork/'
-const folders = { main:'', v2:'v2' }
+const worker = 'bhumi'
+const site = 'https://bhumi.playmala.workers.dev/'
 const dryRun = process.argv.includes('--dry-run')
 const git = (args, input = '') => execFileSync('git', args, { input, encoding:'utf8' }).trim()
-const writeTree = entries => git(['mktree'], entries.join('\n') + '\n')
 const stop = message => {
   console.error('\nNot published. ' + message)
   process.exit(1)
 }
 
-// The live game must match a commit that everyone can see on GitHub.
+// The live game must match a commit on GitHub.
 if (git(['status', '--porcelain'])) stop('Commit or set aside your local changes first.')
-git(['fetch', '--quiet', 'origin', 'gh-pages', ...Object.keys(folders)])
+git(['fetch', '--quiet', 'origin', 'main'])
 const source = git(['rev-parse', 'HEAD'])
-const branch = Object.keys(folders).find(name => source === git(['rev-parse', 'origin/' + name]))
-if (!branch) stop('Your copy differs from both main and v2 on GitHub. Pull or push first.')
-const folder = folders[branch]
-const site = home + (folder && folder + '/')
+if (source !== git(['rev-parse', 'origin/main'])) stop('Your copy differs from main on GitHub. Pull or push first.')
 
 try {
   execSync('npm test', { stdio:'inherit' })
@@ -37,36 +32,47 @@ const html = await readFile('dist/Bhoomi.html', 'utf8')
 const version = createHash('sha256').update(html).digest('hex').slice(0,16)
 const page = html.replace('<head>', '<head>\n  <meta name="wheelwork-build" content="' + version + '">')
 if (page === html) stop('The built page has no <head>.')
+// Cloudflare serves only what is in site/.
 const files = {
   'index.html': page,
   'version.json': JSON.stringify({ version }) + '\n'
 }
-if (!folder) files['.nojekyll'] = ''
+const config = {
+  name:worker,
+  compatibility_date:'2026-12-17',
+  workers_dev:true,
+  preview_urls:false,
+  assets:{ directory:'./site' }
+}
 
 // Write the commit directly, without switching branches or touching this folder.
-const built = Object.entries(files).map(([name, content]) =>
-  '100644 blob ' + git(['hash-object', '-w', '--stdin'], content) + '\t' + name)
-const live = git(['ls-tree', 'origin/gh-pages']).split('\n')
-const isVersion = entry => Object.values(folders).includes(entry.split('\t')[1])
-const tree = writeTree(folder
-  ? [...live.filter(entry => entry.split('\t')[1] !== folder), '040000 tree ' + writeTree(built) + '\t' + folder]
-  : [...built, ...live.filter(isVersion)])
-if (tree === git(['rev-parse', 'origin/gh-pages^{tree}'])) {
-  console.log('\nNothing to publish. gh-pages already holds version ' + version + ' at ' + site)
-  process.exit()
+const blob = (name, content) => '100644 blob ' + git(['hash-object', '-w', '--stdin'], content) + '\t' + name
+const writeTree = entries => git(['mktree'], entries.join('\n') + '\n')
+const tree = writeTree([
+  '040000 tree ' + writeTree(Object.entries(files).map(([name, content]) => blob(name, content))) + '\tsite',
+  blob('wrangler.json', JSON.stringify(config, null, 2) + '\n')
+])
+let parent = ''
+if (git(['ls-remote', '--heads', 'origin', 'refs/heads/release'])) {
+  git(['fetch', '--quiet', 'origin', 'release'])
+  parent = git(['rev-parse', 'FETCH_HEAD'])
+  if (tree === git(['rev-parse', parent + '^{tree}'])) {
+    console.log('\nNothing to publish. The release branch already holds version ' + version + '.')
+    process.exit()
+  }
 }
 if (dryRun) {
   console.log('\nDry run. Would publish version ' + version + ' from ' + source.slice(0,7) + ' to ' + site)
   process.exit()
 }
-const commit = git(['commit-tree', tree, '-p', 'origin/gh-pages',
-  '-m', 'Publish Bhoomi ' + branch + ' for GitHub Pages', '-m', 'Built from ' + source + '.'])
+const commit = git(['commit-tree', tree, ...(parent ? ['-p', parent] : []),
+  '-m', 'Publish Bhoomi to Cloudflare', '-m', 'Built from ' + source + '.'])
 // Never forced. Git refuses the push if someone else published in the meantime.
-try { git(['push', '--quiet', 'origin', commit + ':refs/heads/gh-pages']) }
+try { git(['push', '--quiet', 'origin', commit + ':refs/heads/release']) }
 catch { stop('GitHub refused the push. Check your access, then run this again.') }
 
-console.log('\nPushed version ' + version + '. Waiting for GitHub Pages…')
-for (let tries = 0; tries < 36; tries++) {
+console.log('\nPushed version ' + version + '. Waiting for Cloudflare…')
+for (let tries = 0; tries < 60; tries++) {
   await new Promise(resolve => setTimeout(resolve, 5000))
   try {
     const response = await fetch(site + 'version.json?check=' + Date.now(), { cache:'no-store' })
@@ -76,5 +82,5 @@ for (let tries = 0; tries < 36; tries++) {
     }
   } catch { /* Try again after a transient network error. */ }
 }
-console.error('Pushed, but the site had not changed after 3 minutes. Check the Pages status on GitHub.')
+console.error('Pushed, but the site had not changed after 5 minutes. Check the build of "' + worker + '" in the Cloudflare dashboard.')
 process.exitCode = 1
