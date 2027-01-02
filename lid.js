@@ -91,11 +91,15 @@ export function lidWheel(ui,view,save) {
   ui.restartLid.onclick=reset
   ui.lidWheel.onclose=()=>{model.dispose();held=false}
   sliders.forEach((el,i)=>el.oninput=()=>l[fields[i]]=+el.value)
-  ui.saveLid.onclick=()=>{
+  let saving=false
+  ui.saveLid.onclick=async()=>{
+    if(saving) return
+    saving=true
     try {
-      save(clay,body,{...l})
+      await save(clay,body,{...l})
       ui.lidWheel.close()
     } catch { ui.lidError.textContent='Could not save. Check browser storage.' }
+    saving=false
   }
   return {
     open(piece,color,material) {

@@ -9,7 +9,7 @@ const hints={
   Blend:'Squeeze both triggers to smooth the seam. Stop early with × to keep a ridge.',
   Ready:'The wall is complete. Take your pot to the wheel for decoration.'
 }
-export function studioMenu(ui,complete,clear) {
+export function studioMenu(ui,complete,clear,onWheel) {
   const key='bhoomi.coil.draft.v1'
   let rows=[]
   try {
@@ -35,6 +35,7 @@ export function studioMenu(ui,complete,clear) {
   function menu(){
     release()
     if(bench.open) bench.close()
+    ui.wheelChoice.textContent=onWheel() ? 'Continue your pot' : 'Wheel throwing'
     ui.coilChoice.textContent=build.rows.length || !build.idle?'Continue coils':'Coil building'
     home.showModal()
     const choice=build.rows.length || !build.idle ? ui.chooseCoils : ui.chooseWheel

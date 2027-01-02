@@ -13,10 +13,13 @@ import { studio } from './studio.js'
 import { initialOffset, Clay, shapes, patterns, pigments, maxMass } from './clay.js'
 import { frameMeter } from './rumble.js'
 import { watchRelease, pack, restore } from './updates.js'
+import { potStore } from './store.js'
+import { autosave, resume, snapshot, untouched } from './autosave.js'
 import { analog, controls, controllerName, feedback, rightStick } from './controller.js'
 
 fullscreenControls(document)
 const game = new Throwing()
+const store = potStore()
 const view = studio(game.clay)
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]))
 const sound=workshopAudio(ui)
@@ -122,6 +125,8 @@ function chooseTool(tool) {
   game.tool = tool
   for (const btn of ui.tools.children) btn.setAttribute('aria-pressed', btn===ui.moreTools ? !tools.includes(tool) : btn.textContent === tool)
   palette()
+  // New lumps, opened copies and reclaimed clay all end here. Keep them at once.
+  setTimeout(()=>keep(true))
 }
 for (const btn of ui.tools.children) if(btn!==ui.moreTools) btn.onclick = () => chooseTool(btn.textContent)
 
@@ -335,7 +340,7 @@ const finish = finishing(ui, game, view, touch, sound, colors, () => body, (clay
 }, () => {
   game.reset('Lump')
   chooseTool('Hands')
-})
+}, store)
 for (const element of [ui.shelf, ui.finish, ui.newLump]) {
   element.addEventListener('click', () => { keys.clear(); drag = null })
 }
@@ -664,8 +669,11 @@ function shortcuts(pad, dt, paused) {
       else if (tapped(2)) ui.fire.click()
       else if (tapped(3)) ui.rinse.click()
     }
+  } else if (document.hasFocus() && ui.exporter.open) {
+    finish.exports.shortcuts(tapped)
   } else if (document.hasFocus() && ui.saveDialog.open) {
     if (tapped(3)) ui.flipPot.click()
+    else if (tapped(2) && !ui.exportPiece.hidden) ui.exportPiece.click()
     else if (tapped(0)) ui.savePiece.requestSubmit()
     else if (tapped(1)) ui.saveDialog.close()
   } else if (document.hasFocus() && ui.gallery.open) {
@@ -807,11 +815,31 @@ const studios=studioMenu(ui,piece=>{
   game.wheel.target=game.wheel.rpm=game.wheel.angle=0
   chooseTool('Brush')
   game.waitForRelease=true
-},()=>{keys.clear();drag=null;touch.clear();game.stop()})
+},()=>{keys.clear();drag=null;touch.clear();game.stop()},
+()=>game.clay.open>0 || game.clay.eccentricity<initialOffset || !!game.clay.fixedSection)
 ui.homeButton.onkeydown=e=>{
   if(e.key==='Enter' || e.key===' ') {e.preventDefault();e.stopPropagation();studios.menu()}
 }
-if(!saved && !game.clay.failure) studios.menu()
+// Put back whatever was on the wheel when this page was last open.
+let ready=false, checked=0
+const keep=autosave(store,()=>ready ? snapshot(game,finish.wire,{angle,body}) : '',()=>{
+  const fresh=lastInput>checked
+  checked=performance.now()
+  return fresh
+})
+if(saved || game.clay.failure) ready=true
+else {
+  studios.menu()
+  store.wheel().then(text=>{
+    const back=untouched(game) && resume(game,text,colors)
+    if(!back) return
+    body=back.body
+    angle=back.angle
+    view.color(colors[body])
+    chooseTool(game.clay.mountOffset ? 'Hands' : back.tool)
+    if(back.started) ui.wheelChoice.textContent='Continue your pot'
+  }).catch(()=>{}).finally(()=>{ ready=true })
+}
 
 view.animate(time => {
   const dt = Math.min(.10, (time - prev) / 1000)

@@ -122,11 +122,16 @@ export function watchRelease(game, choices, idle) {
         if (!idle() || document.hidden) return
         clearInterval(apply)
         try {
-          sessionStorage.setItem(key, JSON.stringify({
-            to:version, clay:pack(game.clay), strokes:game.strokes.map(pack), ...choices(),
-            speed:game.wheel.target, resume:game.wheel.resume,
-            moisture:game.moisture, handMoisture:game.handMoisture, sponge:game.sponge, pigment:game.pigment, tool:game.tool, inside:game.inside, pattern:game.pattern
-          }))
+          // A decorated pot with its full undo history can exceed the limit.
+          // Carry fewer undo steps rather than hold the update back.
+          for (const steps of [60,8,0]) try {
+            sessionStorage.setItem(key, JSON.stringify({
+              to:version, clay:pack(game.clay), strokes:game.strokes.slice(game.strokes.length-Math.min(steps,game.strokes.length)).map(pack), ...choices(),
+              speed:game.wheel.target, resume:game.wheel.resume,
+              moisture:game.moisture, handMoisture:game.handMoisture, sponge:game.sponge, pigment:game.pigment, tool:game.tool, inside:game.inside, pattern:game.pattern
+            }))
+            break
+          } catch (error) { if (!steps) throw error }
           location.replace(new URL('?build=' + version,base))
         } catch { note.textContent = 'New build ready · refresh when finished' }
       }, 1000)

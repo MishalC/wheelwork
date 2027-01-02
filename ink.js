@@ -3,8 +3,19 @@
 export function recordInk(c,side,from,to,travel,pattern,pressure,color) {
   const tau=Math.PI*2
   const x=((from.angle/tau)%1+1)%1
-  const segment=[side,x,from.band,x+travel/tau,to.band,pattern,pressure,color]
-  c.ink=(c.ink ?? []).concat([segment])
+  const ink=c.ink ?? [], last=ink.at(-1)
+  // A turning wheel adds a segment every frame. Lengthen the last one while the
+  // brush keeps going the same way. Wash stays separate because it is see-through.
+  if(last && pattern!=='Wash' && last[0]===side && last[5]===pattern && last[7]===color &&
+    Math.abs(last[6]-pressure)<.03 && Math.abs(last[4]-from.band)<.02 && Math.abs(last[2]-to.band)<.15) {
+    const turns=Math.round(last[3]-x), end=x+turns+travel/tau
+    if(Math.abs(last[3]-x-turns)<.001 && travel*(last[3]-last[1])>=0 && end>-.5 && end<1.5) {
+      c.ink=ink.slice()
+      c.ink[ink.length-1]=[side,last[1],last[2],end,to.band,pattern,last[6],color]
+      return
+    }
+  }
+  c.ink=ink.concat([[side,x,from.band,x+travel/tau,to.band,pattern,pressure,color]])
 }
 
 export function remapInk(piece,low,high,start,end) {
@@ -34,6 +45,9 @@ export function inkMap(THREE,grain,count,extra,segments) {
   map.anisotropy=4
   const dx=1024/segments,dy=1024/(count-1)
   let last
+  // Undo can bring back a shorter version, which needs a full redraw.
+  const longer=(a,b)=>[0,1,2,5,6,7].every(i=>a[i]===b[i]) && Math.abs(b[3]-b[1])>Math.abs(a[3]-a[1]) &&
+    (b[3]-b[1])*(a[3]-a[1])>=0
   function line([side,x,y,u,v,tip,pressure,ink]) {
     const row=b=>count-1-extra-(side?154-b:6+b)
     const width=tip==='Fine' ? .42+.65*pressure : tip==='Wash' ? 3+4*pressure : 1+2.8*pressure
@@ -65,8 +79,12 @@ export function inkMap(THREE,grain,count,extra,segments) {
     ctx.drawImage(grid,-dx/2,-dy/2,1024+dx,1024+dy)
     if(last!==ink) {
       pen.setTransform(dx,0,0,dy,0,0)
-      const append=last && ink.length>=last.length && last.every((s,i)=>ink[i]===s)
+      const end=last?.length-1, grown=ink[end], tail=last?.[end]
+      const append=last && ink.length>=last.length && last.every((s,i)=>i===end || ink[i]===s) &&
+        (!tail || grown===tail || longer(tail,grown))
       if(!append) pen.clearRect(0,0,segments,count)
+      // Draw only the new part of a lengthened stroke, not its whole path again.
+      else if(tail && grown!==tail) line([tail[0],tail[3],tail[4],...grown.slice(3)])
       for(let i=append?last.length:0;i<ink.length;i++) line(ink[i])
       last=ink
     }

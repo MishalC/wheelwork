@@ -8,7 +8,7 @@ const clamp=v=>Math.max(0,Math.min(1,v))
 const label=(el,value)=>{if(el.textContent!==value) el.textContent=value}
 
 export function workbench(ui,view,colors,save) {
-  let source,clay,body,part,bond,dirty,sites,held=false,angle=0
+  let source,clay,body,part,bond,dirty,sites,held=false,angle=0,saving=false
   const sliders=fields.map(field=>ui['part'+field])
   function select(kind) {
     if (bond) return
@@ -36,18 +36,21 @@ export function workbench(ui,view,colors,save) {
     ui.partError.textContent=''
     dirty=true
   }
-  function next() {
+  async function next() {
     if (!bond) {
       bond=new Bond()
       bond.release=true
       angle=0
       dirty=true
     } else if (bond.stage===5) {
+      if(saving) return
+      saving=true
       part.strength=bond.strength
       try {
-        save(clay,body,clay.parts.length===2?'Teapot':part.kind==='Handle'?'Handled pot':'Spouted pot')
+        await save(clay,body,clay.parts.length===2?'Teapot':part.kind==='Handle'?'Handled pot':'Spouted pot')
         ui.bench.close()
       } catch { ui.partError.textContent='Could not save. Check available browser storage.' }
+      saving=false
     }
   }
   ui.handleType.onclick=()=>select('Handle')

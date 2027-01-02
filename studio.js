@@ -9,6 +9,8 @@ import { loop, modelingTools } from './tools.js'
 import { coatsAt } from './kiln.js'
 import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { STLExporter } from 'three/addons/exporters/STLExporter.js'
+import { USDZExporter } from 'three/addons/exporters/USDZExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 import { bandIndex, footSteps } from './clay.js'
@@ -23,7 +25,7 @@ function lidGeometry(l) {
 }
 
 const extraRings = footSteps-1
-function clayMesh(piece) {
+function clayMesh(piece,bake=false) {
   const section = piece.profile
   const segments = sectors
   const count = section.length
@@ -180,9 +182,9 @@ function clayMesh(piece) {
       const fissure = new T.TubeGeometry(new T.CatmullRomCurve3(path),path.length*3,.009,6,false)
       mesh.add(new T.Mesh(fissure,new T.MeshStandardMaterial({color:'#2b1917'})))
     }
-    if(clay?.ink?.length) {
+    if(clay?.ink?.length || bake && clay) {
       painted ??= inkMap(T,grain,count,extraRings,segments)
-      painted.update(color,clay.ink,coats)
+      painted.update(color,clay.ink ?? [],coats)
       material.map=painted.map
     } else material.map=grain
     position.needsUpdate = normal.needsUpdate = color.needsUpdate = true
@@ -323,18 +325,35 @@ function makeWheel(scene) {
   return group
 }
 
-// Export just the painted vessel, with the Z-up conversion left to the
-// importing program. GLB uses meters, whereas one wheel unit is 10 cm.
-export async function exportPot(clay, color, name, finish) {
-  const pot = clayMesh(clay)
+// Export just the painted vessel. GLB and USDZ use meters with Y up, whereas
+// one wheel unit is 10 cm. Printing programs expect millimeters with Z up.
+export async function exportPot(clay, color, name, finish, format='glb') {
+  const pot = clayMesh(clay,format==='usdz')
   const mesh = pot.mesh
   mesh.name = name
   pot.update(clay.profile, clay, color, finish)
   pot.fitParts(clay,color,finish)
   mesh.scale.setScalar(.1 * clay.scale * (finish ? .9 : 1))
   mesh.position.y=-clay.bottom*mesh.scale.y
-  mesh.updateMatrixWorld()
+  const scene=new T.Scene()
+  scene.add(mesh)
+  if(format==='stl') {
+    scene.rotation.x=Math.PI/2
+    scene.scale.setScalar(1000)
+  }
+  scene.updateMatrixWorld()
   try {
+    if(format==='stl') return new STLExporter().parse(scene,{binary:true})
+    if(format==='usdz') {
+      // Quick Look ignores vertex colors, so give handles and spouts one color.
+      for(const {geometry,material} of mesh.children) if(material.vertexColors) {
+        const c=geometry.attributes.color,mean=[0,0,0]
+        for(let i=0;i<c.count;i++) mean.forEach((_,k)=>{ mean[k]+=c.getComponent(i,k)/c.count })
+        material.color.setRGB(...mean)
+        material.vertexColors=false
+      }
+      return await new USDZExporter().parseAsync(scene,{quickLookCompatible:true})
+    }
     return await new GLTFExporter().parseAsync(mesh, { binary:true })
   } finally {
     pot.dispose()

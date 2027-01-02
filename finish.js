@@ -10,6 +10,8 @@ import { analog } from './controller.js'
 import { Kiln, kilnGuide, addCoat, glazeNotes } from './kiln.js'
 import { pack, restore } from './updates.js'
 import { exportPot, glazes } from './studio.js'
+import { deliver, exporter, named } from './export.js'
+import { readBackup, writeBackup } from './backup.js'
 
 export class Wire {
   phase = 0
@@ -56,7 +58,8 @@ export class Wire {
   }
 }
 
-const prefix = 'wheelwork.piece.v1.'
+const unsaved = error => (error?.name==='QuotaExceededError' ? 'This device is out of room.' : 'This browser would not save it.')+
+  ' Your pot is safe here. Export it to keep a copy.'
 function dimensions(c, finish) {
   if (finish) return (c.actualHeight*c.scale*9).toFixed(1) + ' cm tall · ' + finish.glaze + ' · ' + finish.coats + (finish.coats === 1 ? ' coat' : ' coats')
   if (c.parts?.length) return (c.actualHeight*c.scale*10).toFixed(1)+' cm body · '+c.parts.map(p=>p.kind+' '+Math.round(p.strength*100)+'% bond').join(' · ')
@@ -74,7 +77,7 @@ function thumbnail(canvas) {
   return result.toDataURL('image/jpeg',.82)
 }
 
-export function finishing(ui, game, view, touch, sound, colors, getBody, openCopy, newLump) {
+export function finishing(ui, game, view, touch, sound, colors, getBody, openCopy, newLump, store) {
   let wire = null, pulling = false, previousSpeed = 0
   const setMode = active => {
     document.body.classList.toggle('cutting', active)
@@ -132,7 +135,9 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
   }
   ui.pullWire.onpointerup = ui.pullWire.onlostpointercapture = () => { pulling = false }
   addEventListener('blur', () => { pulling = false })
+  let saving = false
   ui.back.onclick = () => ui.saveDialog.close()
+  ui.saveDialog.oncancel = e => { if (saving) e.preventDefault() }
   ui.saveDialog.onclose = () => { if (!wire?.trim) cancel() }
   let holding = false
   function trimMode(active) {
@@ -141,7 +146,7 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
     document.body.classList.toggle('trimming',active)
   }
   ui.flipPot.onclick = () => {
-    if (wire.split) return
+    if (wire.split || saving) return
     wire.trimmed = true
     game.clay = new Clay(game.clay)
     wire.trim = new Trim(game.clay)
@@ -225,7 +230,7 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
     ui.saveTitle.textContent=wire.split ? 'Save both pieces' : 'Save your piece'
     ui.saveAction.textContent=wire.split ? 'Save both' : 'Save to shelf'
     ui.upperPreview.hidden=!wire.split
-    ui.flipPot.hidden=wire.split
+    ui.flipPot.hidden=ui.exportPiece.hidden=wire.split
     ui.flipPot.disabled=wire.split
     if (wire.split) {
       const canvas=document.createElement('canvas')
@@ -480,12 +485,9 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
         preview()
         result()
         const fired = {...item, name:item.name+' · '+recipe.glaze, finish:recipe, image:thumbnail(ui.sample)}
-        try {
-          localStorage.setItem(prefix+Date.now(),JSON.stringify(fired))
-          showShelf()
-        } catch {
+        store.add([fired]).then(()=>showShelf(),()=>{
           ui.kilnError.textContent = 'Could not save the fired piece. Check browser storage.'
-        }
+        })
         return 0
       }
     }
@@ -552,8 +554,9 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
     joint.release=true
     ui.joinError.textContent=''
   }
-  ui.joinSave.onclick=()=>{
-    if (!joint || joint.stage!==5) return
+  ui.joinSave.onclick=async()=>{
+    if (!joint || joint.stage!==5 || saving) return
+    saving=true
     try {
       const clay=joint.result ?? joint.finish()
       if (clay.failure) {
@@ -563,16 +566,15 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
       const preview=document.createElement('canvas')
       preview.width=preview.height=256
       view.previewGlaze(clay,colors[jointBody],null,28,preview)
-      localStorage.setItem(prefix+Date.now(),JSON.stringify({
+      await store.add([{
         name:'Joined pot · '+jointBody,body:jointBody,clay:pack(clay),image:thumbnail(preview)
-      }))
+      }])
     } catch {
       ui.joinError.textContent='Unable to save. Check available browser storage.'
       return
-    }
+    } finally { saving=false }
     ui.joining.close()
-    showShelf()
-    ui.shelfStatus.textContent='Joined pot saved. Both original halves are still here.'
+    showShelf('Joined pot saved. Both original halves are still here.')
   }
   function joinControl(dt,input) {
     const j=joint
@@ -604,129 +606,153 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
     return force*(seat ? .75 : .5+.2*Math.cos(j.turn*2))
   }
   const pour=pourStation(ui,view)
-  const lids=lidWheel(ui,view,(source,body,lid)=>{
+  const lids=lidWheel(ui,view,async(source,body,lid)=>{
     const piece=restore(pack(source))
     piece.lid=lid
     const preview=document.createElement('canvas')
     preview.width=preview.height=320
     view.previewGlaze(piece,colors[body],null,20,preview)
-    localStorage.setItem(prefix+Date.now(),JSON.stringify({
+    await store.add([{
       name:(piece.parts?.some(p=>p.kind==='Spout')?'Lidded teapot':'Lidded jar')+' · '+body,body,clay:pack(piece),image:thumbnail(preview)
-    }))
-    showShelf()
-    ui.shelfStatus.textContent='Lid saved on a new copy. Glaze and fire it to check the fit.'
+    }])
+    showShelf('Lid saved on a new copy. Glaze and fire it to check the fit.')
   })
-  const bench=workbench(ui,view,colors,(piece,body,name)=>{
+  const bench=workbench(ui,view,colors,async(piece,body,name)=>{
     const preview=document.createElement('canvas')
     preview.width=preview.height=320
     view.previewGlaze(piece,colors[body],null,20,preview)
-    localStorage.setItem(prefix+Date.now(),JSON.stringify({
+    await store.add([{
       name:name+' · '+body,body,clay:pack(piece),image:thumbnail(preview)
-    }))
-    showShelf()
-    ui.shelfStatus.textContent='New copy saved. Choose Handle / spout to edit or add the other part.'
+    }])
+    showShelf('New copy saved. Choose Handle / spout to edit or add the other part.')
   })
   const rack=shelves(ui,view)
-  function showShelf() {
+  const exports=exporter(ui,async({item,clay},kind)=>{
+    if (kind==='json') return named(item.name,kind,writeBackup([item]))
+    if (kind!=='png') return named(item.name,kind,await exportPot(clay,colors[item.body],item.name,item.finish,kind))
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=1200
+    view.previewGlaze(clay,colors[item.body],item.finish,22,canvas)
+    return named(item.name,kind,await new Promise((resolve,reject)=>canvas.toBlob(b=>b ? resolve(b) : reject(Error('No picture')))))
+  },()=>touch.enabled)
+  ui.exportPiece.onclick=()=>{
+    const clay=restore(pack({...game.clay,scraps:0}))
+    exports.open({clay,item:{name:ui.pieceName.value.trim() || 'Pot',body:getBody(),image:ui.preview.src,clay:pack(clay)}})
+  }
+  ui.backupPots.onclick=async()=>{
+    try {
+      const items=(await store.all()).flatMap(([,text])=>{ try { return [JSON.parse(text)] } catch { return [] } })
+      if (!items.length) { ui.shelfStatus.textContent='Save a pot first, then back it up.';return }
+      const day=new Date().toLocaleDateString('en-CA')
+      ui.shelfStatus.textContent=await deliver(named('Bhumi pots '+day,'json',writeBackup(items)),touch.enabled)
+    } catch { ui.shelfStatus.textContent='The backup did not work. Your pots are still here.' }
+  }
+  ui.loadPots.onclick=()=>ui.potFile.click()
+  ui.potFile.onchange=async()=>{
+    const [file]=ui.potFile.files
+    if (!file) return
+    try {
+      const shelf=(await store.all()).flatMap(([,text])=>{ try { return [JSON.parse(text)] } catch { return [] } })
+      const {pots,known,broken}=readBackup(await file.text(),colors,shelf)
+      if (pots.length) await store.add(pots)
+      const note=pots.length ? 'Loaded '+pots.length+(pots.length===1 ? ' pot.' : ' pots.') : known ? 'Those pots are already on your shelf.' : 'No pots found in that file.'
+      showShelf(note+(pots.length && known ? ' '+known+' already here.' : '')+(broken && (pots.length || known) ? ' '+broken+' could not be read.' : ''))
+    } catch(error) {
+      ui.shelfStatus.textContent=error?.name==='SyntaxError' ? 'That is not a Bhūmi backup file.' : 'The pots could not be loaded. Nothing was changed.'
+    }
+    ui.potFile.value=''
+  }
+  let listing=0
+  async function showShelf(message='') {
+    const turn=++listing
+    if (!ui.gallery.open) ui.gallery.showModal()
+    let rows=[]
+    try { rows=await store.all() }
+    catch { message='Allow storage in this browser to use the shelf.' }
+    // A newer request or a closed shelf makes this one out of date.
+    if (turn!==listing || !ui.gallery.open) return
     const entries=[]
     clearPair()
     ui.pieces.replaceChildren()
-    ui.shelfStatus.textContent = ''
-    if (!ui.gallery.open) ui.gallery.showModal()
-    try {
-      const ids = Object.keys(localStorage).filter(id => id.startsWith(prefix)).sort().reverse()
-      for (const id of ids) {
-        try {
-          const item = JSON.parse(localStorage.getItem(id))
-          if (!Object.hasOwn(colors, item.body) || !item.image.startsWith('data:image/jpeg;base64,')) continue
-          const clay = restore(item.clay)
-          const row = document.createElement('article')
-          const info = document.createElement('div')
-          const title = document.createElement('h3')
-          title.textContent = item.name
-          const details = document.createElement('p')
-          details.textContent = dimensions(clay,item.finish) + ' · ' + item.body + (item.finish ? item.finish.crack != null ? ' · Cracked' : ' · Fired' : '')
-          if (clay.lid) details.textContent+=item.finish ? ' · Lid '+lidFit(clay,item.finish).text : ' · Handmade lid'
-          const actions = document.createElement('div')
-          actions.className = 'actions'
-          function button(text, action) {
-            const btn = document.createElement('button')
-            btn.textContent = text
-            btn.onclick = action
-            actions.append(btn)
-            return btn
-          }
-          button(item.finish ? 'Inspect' : 'Glaze & fire', () => kiln(item, clay))
-          if (item.finish) button('Tap to ring',()=>sound.tap(clay,item.finish)).dataset.ring='yes'
-          if (item.finish && item.finish.crack==null && clay.parts?.some(p=>p.kind==='Spout'))
-            button('Pour test',()=>pour.open(clay,colors[item.body],item.finish)).dataset.pour='yes'
-          if (!item.finish) {
-            if (!clay.failure)
-              button(clay.lid?'Rethrow lid':'Throw lid',()=>lids.open(clay,colors[item.body],item.body)).dataset.lid='yes'
-            const edit=button('Handle / spout',()=>bench.open(clay,item.body))
-            edit.dataset.bench='yes'
-          }
-          if (!item.finish && !clay.parts?.length) {
-            const rework=button(clay.fixedSection ? 'Rework on wheel' : 'Open copy', () => {
-              openCopy(restore(item.clay), item.body, item.name)
-              ui.gallery.close()
-            })
-            rework.dataset.rework='yes'
-          }
-          if (!item.finish && !clay.parts?.length && edge(clay)) {
-            const join=button('Join · '+edge(clay),()=>selectHalf(clay,item,join))
-            join.dataset.join='yes'
-          }
-          button('Export GLB', async () => {
-            try {
-              const data = await exportPot(clay, colors[item.body], item.name, item.finish)
-              const link = document.createElement('a')
-              link.href = URL.createObjectURL(new Blob([data], { type:'model/gltf-binary' }))
-              link.download = item.name.replace(/[^a-zA-Z0-9 _-]/g, '_') + '.glb'
-              link.click()
-              setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-            } catch { ui.shelfStatus.textContent = 'Export failed. The piece is still saved.' }
+    ui.shelfStatus.textContent = message
+    for (const [id,text] of rows) {
+      try {
+        const item = JSON.parse(text)
+        if (!Object.hasOwn(colors, item.body) || !item.image.startsWith('data:image/jpeg;base64,')) continue
+        const clay = restore(item.clay)
+        const row = document.createElement('article')
+        const info = document.createElement('div')
+        const title = document.createElement('h3')
+        title.textContent = item.name
+        const details = document.createElement('p')
+        details.textContent = dimensions(clay,item.finish) + ' · ' + item.body + (item.finish ? item.finish.crack != null ? ' · Cracked' : ' · Fired' : '')
+        if (clay.lid) details.textContent+=item.finish ? ' · Lid '+lidFit(clay,item.finish).text : ' · Handmade lid'
+        const actions = document.createElement('div')
+        actions.className = 'actions'
+        function button(text, action) {
+          const btn = document.createElement('button')
+          btn.textContent = text
+          btn.onclick = action
+          actions.append(btn)
+          return btn
+        }
+        button(item.finish ? 'Inspect' : 'Glaze & fire', () => kiln(item, clay))
+        if (item.finish) button('Tap to ring',()=>sound.tap(clay,item.finish)).dataset.ring='yes'
+        if (item.finish && item.finish.crack==null && clay.parts?.some(p=>p.kind==='Spout'))
+          button('Pour test',()=>pour.open(clay,colors[item.body],item.finish)).dataset.pour='yes'
+        if (!item.finish) {
+          if (!clay.failure)
+            button(clay.lid?'Rethrow lid':'Throw lid',()=>lids.open(clay,colors[item.body],item.body)).dataset.lid='yes'
+          const edit=button('Handle / spout',()=>bench.open(clay,item.body))
+          edit.dataset.bench='yes'
+        }
+        if (!item.finish && !clay.parts?.length) {
+          const rework=button(clay.fixedSection ? 'Rework on wheel' : 'Open copy', () => {
+            openCopy(restore(item.clay), item.body, item.name)
+            ui.gallery.close()
           })
-          button('Remove', () => {
-            if (confirm('Remove “' + item.name + '” from this browser?')) {
-              localStorage.removeItem(id)
-              showShelf()
-            }
-          })
-          info.append(title, details, actions)
-          row.hidden=true
-          row.append(info)
-          entries.push({row,clay,color:colors[item.body],finish:item.finish,name:item.name,turn:0})
-          ui.pieces.append(row)
-        } catch { ui.shelfStatus.textContent = 'A saved piece could not be opened.' }
-      }
-    } catch { ui.shelfStatus.textContent = 'Allow storage in this browser to use the shelf.' }
+          rework.dataset.rework='yes'
+        }
+        if (!item.finish && !clay.parts?.length && edge(clay)) {
+          const join=button('Join · '+edge(clay),()=>selectHalf(clay,item,join))
+          join.dataset.join='yes'
+        }
+        button('Export', () => exports.open({item,clay}))
+        button('Remove', async () => {
+          if (!confirm('Remove “' + item.name + '” from this browser?')) return
+          try { await store.remove(id);showShelf() }
+          catch { ui.shelfStatus.textContent='That piece could not be removed.' }
+        })
+        info.append(title, details, actions)
+        row.hidden=true
+        row.append(info)
+        entries.push({row,clay,color:colors[item.body],finish:item.finish,name:item.name,turn:0})
+        ui.pieces.append(row)
+      } catch { ui.shelfStatus.textContent = 'A saved piece could not be opened.' }
+    }
     rack.load(entries)
   }
-  ui.savePiece.onsubmit = event => {
+  ui.savePiece.onsubmit = async event => {
     event.preventDefault()
+    if (saving || !wire) return
     const name = ui.pieceName.value.trim()
     if (!name) {
       ui.saveError.textContent = 'Enter a name for this piece.'
       return
     }
-    const id=prefix+Date.now()
-    const written=[]
+    const cut=wire
+    saving=ui.savePiece.ariaBusy=true
     try {
-      const pieces=wire.pair ?? [game.clay]
-      pieces.forEach((piece,i)=>{
-        const key=id+(wire.split ? '-'+i : '')
-        const title=wire.split ? name+(i ? ' · Upper' : ' · Lower') : name
-        localStorage.setItem(key,JSON.stringify({
-          name:title,body:getBody(),image:i ? ui.upperPreview.src : ui.preview.src,clay:pack({...piece,scraps:0})
-        }))
-        written.push(key)
-      })
-    } catch {
-      for (const key of written) localStorage.removeItem(key)
-      ui.saveError.textContent = 'Unable to save. Check available space and browser storage permissions.'
+      await store.add((cut.pair ?? [game.clay]).map((piece,i)=>({
+        name:cut.split ? name+(i ? ' · Upper' : ' · Lower') : name,
+        body:getBody(),image:i ? ui.upperPreview.src : ui.preview.src,clay:pack({...piece,scraps:0})
+      })))
+    } catch(error) {
+      ui.saveError.textContent = unsaved(error)
       return
-    }
+    } finally { saving=ui.savePiece.ariaBusy=false }
+    // Going back during the save leaves the uncut pot on the wheel as well.
+    if (wire!==cut) return
     if (!wire.split) {
       const lost=Math.max(0,wire.original.grams-game.clay.grams)
       if (lost) game.clay.scraps=(game.clay.scraps ?? 0)+lost
@@ -734,17 +760,16 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
     wire = null
     setMode(false)
     ui.saveDialog.close()
-    showShelf()
-    ui.shelfStatus.textContent = 'Saved “' + name + '”'
+    showShelf('Saved “' + name + '”')
   }
-  ui.shelf.onclick = showShelf
+  ui.shelf.onclick = () => showShelf()
   ui.newLump.onclick = () => {
     newLump()
     if (!game.wheel.target) game.wheel.toggle()
     ui.gallery.close()
   }
   return {
-    rack, lids, pour, bench, joinControl,
+    rack, lids, pour, bench, joinControl, exports,
     control(dt,input) { return controlKiln?.(dt,input) ?? 0 },
     get wire() { return wire },
     begin, cancel,

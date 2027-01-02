@@ -178,7 +178,7 @@
             <ellipse cx="120" cy="25" rx="28" ry="6" stroke="var(--terracotta)" stroke-width="4" fill="var(--brown-deep)"/>
             <path d="M76 79Q119 93 164 79M77 85Q118 99 163 85" fill="none" stroke="var(--ochre-soft)" stroke-width="3"/>
           </svg>
-          <strong>Wheel throwing</strong><span>Center, open and pull</span>
+          <strong id="wheelChoice">Wheel throwing</strong><span>Center, open and pull</span>
         </button>
         <button id="chooseCoils">
           <svg viewBox="0 0 240 145" aria-hidden="true">
@@ -355,8 +355,20 @@
       <label>Piece name <input id="pieceName" maxlength="50" required autocomplete="off"></label>
       <p id="dimensions"></p>
       <p id="saveError" role="alert"></p>
-      <div class="actions"><button type="button" id="back">Back</button><button type="button" id="flipPot">Flip &amp; trim <span class="padKey">△</span></button><button type="submit" class="primary"><span id="saveAction">Save to shelf</span> <span id="saveKey"></span></button></div>
+      <div class="actions"><button type="button" id="back">Back</button><button type="button" id="flipPot">Flip &amp; trim <span class="padKey">△</span></button><button type="button" id="exportPiece">Export <span class="padKey">□</span></button><button type="submit" class="primary"><span id="saveAction">Save to shelf</span> <span id="saveKey"></span></button></div>
     </form>
+  </dialog>
+  <dialog id="exporter" aria-labelledby="exportTitle">
+    <form method="dialog"><button>Close</button></form>
+    <h2 id="exportTitle">Export your piece</h2>
+    <div id="exportKinds">
+      <button data-kind="usdz"><strong>iPad and iPhone</strong><span>3D model for Files, Messages and AR view (.usdz)</span></button>
+      <button data-kind="glb"><strong>3D apps</strong><span>Blender and most 3D programs (.glb)</span></button>
+      <button data-kind="stl"><strong>3D printing</strong><span>Actual size in millimeters, no color (.stl)</span></button>
+      <button data-kind="png"><strong>Picture</strong><span>To share or print (.png)</span></button>
+      <button data-kind="json"><strong>Backup</strong><span>Load it back onto a Bhūmi shelf (.json)</span></button>
+    </div>
+    <p id="exportStatus" role="status"></p>
   </dialog>
   <dialog id="gallery" aria-labelledby="collectionTitle">
     <div class="shelfHead">
@@ -373,7 +385,7 @@
     <div class="shelfNav">
       <span>Drag a piece to turn it</span>
       <button id="prevShelf" aria-label="Previous shelves">←</button><strong id="pageNumber"></strong><button id="nextShelf" aria-label="Next shelves">→</button>
-      <span>Saved in this browser</span>
+      <span id="shelfFiles"><button id="backupPots">Back up all</button><button id="loadPots">Load file</button><input type="file" id="potFile" accept=".json,application/json" hidden></span>
     </div>
     <div class="shelfFoot">
       <p id="pairHint" role="status"></p>

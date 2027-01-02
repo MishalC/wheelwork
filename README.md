@@ -16,7 +16,7 @@ Open [Bhoomi with touch controls](https://bhumi.playmala.workers.dev/?touch=1). 
 4. Tap Cut & save. Lock the wire in the green zone and drag down to pull it through. Choose Flip & trim, hold the pot to center again, then trace the foot. You can also position the loop with the sliders and hold the carve button.
 5. Save to the shelf in this browser. Choose Glaze & fire, a glaze and Dip pot. Drag the piece down into the bath and back up. Load the kiln and follow the highlighted action. Hold Heat or Vent and slide up for more power or down for less. Release to let it cool.
 
-Saved pieces stay in this browser on this device. They do not sync between a laptop and an iPad.
+Saved pieces stay in this browser on this device. They do not sync between a laptop and an iPad. To move them, use **Back up all** on the shelf and **Load file** on the other device.
 
 ## Run on Windows 11 or macOS
 
@@ -161,7 +161,7 @@ To trim, choose Flip & trim before saving. Match trigger pressure to center the 
 
 Open **Shelf** to see the collection on wooden shelves. Select a piece with the D-pad, arrow keys, a click or a tap. Drag across a pot or move the right stick sideways to turn it. Use the arrows below the shelves to see more. The gold nameplate marks the piece that the actions below will affect. Display sizes adjust to fit each space. Check the height in the details for actual dimensions. Turning a pot does not edit its saved shape.
 
-Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored locally for this browser profile and site. Clearing site data or ending a private browsing session can remove them. Open copy restores an editable piece to the stopped wheel. Export GLB downloads a 3D copy in meters with color and texture for Blender. The GLB contains the pot alone and cannot be reloaded as an editable Bhoomi save.
+Shelf entries include a preview, paint, clay body, mass, wetness and deformed shape. They are stored in IndexedDB for this browser profile and site, which has far more room than the 5 MB earlier versions could use. Pots from those versions move across the first time the shelf opens. Clearing site data or ending a private browsing session can remove them, and Safari can clear a site that has not been opened for a week, so keep a backup. **Back up all** saves the whole shelf to one file. **Load file** adds the pots in it and skips any already there. Open copy restores an editable piece to the stopped wheel. **Export**, on the shelf and beside Save to shelf, offers USDZ for iPad and iPhone, GLB for 3D programs, STL in millimeters for printing, a PNG picture and a backup file. On a tablet it opens the share sheet. Elsewhere it downloads. Only the backup file loads back in as an editable pot.
 
 ## Make handles and spouts
 
@@ -253,4 +253,4 @@ If a release does not appear, open the `bhumi` Worker in the Cloudflare dashboar
 
 ### Updates in open tabs
 
-A visible tab checks for new releases every 30 seconds and when you return to it. It waits for a pause in input with dialogs closed and the wire put away, then transfers the current form, material, paint, weight, moisture, lean, wheel speed, tool, camera and undo stack through tab session storage. This transfer is specific to live updates. A manual reload or closing the tab can discard an unsaved piece. Reconnect direct controller feedback after a reload. Offline and development copies never check for updates.
+A visible tab checks for new releases every 30 seconds and when you return to it. It waits for a pause in input with dialogs closed and the wire put away, then transfers the current form, material, paint, weight, moisture, lean, wheel speed, tool, camera and undo stack through tab session storage. This transfer is specific to live updates. Separately, the pot on the wheel is saved a moment after each touch and every few seconds while you work, so a reload or closed tab brings it back without its undo history. A reload during cutting or trimming brings back the uncut pot. Reconnect direct controller feedback after a reload. Offline and development copies never check for updates.
