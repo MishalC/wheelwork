@@ -719,7 +719,7 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
         }
         button('Export', () => exports.open({item,clay}))
         button('Remove', async () => {
-          if (!confirm('Remove “' + item.name + '” from this browser?')) return
+          if (!confirm('Remove “' + item.name + '” from ' + store.place() + '?')) return
           try { await store.remove(id);showShelf() }
           catch { ui.shelfStatus.textContent='That piece could not be removed.' }
         })
@@ -770,6 +770,11 @@ export function finishing(ui, game, view, touch, sound, colors, getBody, openCop
   }
   return {
     rack, lids, pour, bench, joinControl, exports,
+    // Show pots that arrived from the account, unless a piece is being worked on.
+    refresh() {
+      const open=[...document.querySelectorAll('dialog[open]')]
+      if (ui.gallery.open && open.every(d=>d===ui.gallery || d===ui.account)) showShelf(ui.shelfStatus.textContent)
+    },
     control(dt,input) { return controlKiln?.(dt,input) ?? 0 },
     get wire() { return wire },
     begin, cancel,

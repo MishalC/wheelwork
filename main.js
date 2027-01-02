@@ -14,12 +14,12 @@ import { initialOffset, Clay, shapes, patterns, pigments, maxMass } from './clay
 import { frameMeter } from './rumble.js'
 import { watchRelease, pack, restore } from './updates.js'
 import { potStore } from './store.js'
+import { account } from './account.js'
 import { autosave, resume, snapshot, untouched } from './autosave.js'
 import { analog, controls, controllerName, feedback, rightStick } from './controller.js'
 
 fullscreenControls(document)
 const game = new Throwing()
-const store = potStore()
 const view = studio(game.clay)
 const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(el => [el.id, el]))
 const sound=workshopAudio(ui)
@@ -322,6 +322,15 @@ function mouseInput() {
 
 const colors = { Terracotta: '#d2644b', Porcelain: '#f3e9d2', Celadon: '#8e9775', Basalt: '#382b1d' }
 let body = 'Terracotta'
+// The shelf saves on this device first. The account, if any, follows.
+const store = potStore()
+const player = account(ui, store, { leaving:() => keep(true), changed:() => finish.refresh() })
+const shelf = {
+  all:() => store.all(player.id()),
+  add:async items => { const ids = await store.add(items); player.soon(); return ids },
+  remove:async id => { await store.remove(id, player.id()); player.soon() },
+  place:() => player.id() ? 'your account and all your devices' : 'this device'
+}
 const finish = finishing(ui, game, view, touch, sound, colors, () => body, (clay, material, name) => {
   game.remember(game.clay)
   if (clay.fixedSection) {
@@ -340,7 +349,7 @@ const finish = finishing(ui, game, view, touch, sound, colors, () => body, (clay
 }, () => {
   game.reset('Lump')
   chooseTool('Hands')
-}, store)
+}, shelf)
 for (const element of [ui.shelf, ui.finish, ui.newLump]) {
   element.addEventListener('click', () => { keys.clear(); drag = null })
 }
@@ -631,7 +640,8 @@ function shortcuts(pad, dt, paused) {
   const down = pad?.buttons.map(button => button.pressed || button.value > .5) ?? []
   const tapped = i => down[i] && !held[i]
   if (paused || !pad || finish.wire) dipButton=null
-  if(document.hasFocus() && (ui.startStudio.open || ui.coilBench.open)) studios.shortcuts(tapped)
+  if(document.hasFocus() && ui.account.open) { if (tapped(1)) ui.account.close() }
+  else if(document.hasFocus() && (ui.startStudio.open || ui.coilBench.open)) studios.shortcuts(tapped)
   else if(!paused && !finish.wire && down[4] && tapped(9)) {dipButton=null;studios.menu()}
   else if(document.hasFocus() && ui.methods.open) methods(tapped)
   else if (document.hasFocus() && ui.bowl.open) {

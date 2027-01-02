@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {fakeDatabase} from './store-fake.js'
 import {potStore,prefix} from './store.js'
 import {readBackup,writeBackup} from './backup.js'
 import {resume,snapshot,untouched} from './autosave.js'
@@ -10,48 +11,6 @@ import {pack} from './updates.js'
 import {splitBody} from './split.js'
 import {deliver,named} from './export.js'
 
-// The small part of IndexedDB the store uses. Changes land only when the
-// transaction completes, and `full` makes every write run out of room.
-function fakeDatabase(rule={}) {
-  const tables={pots:new Map(),wheel:new Map()}
-  const factory={tables,opened:0,open() {
-    const request={}
-    queueMicrotask(()=>{
-      factory.opened++
-      request.result={close() {},transaction(name) {
-        if(rule.dropped) { rule.dropped=false;throw new DOMException('closing','InvalidStateError') }
-        const draft=new Map(tables[name]), tx={}
-        let waiting=0,failed=null
-        const settle=()=>setImmediate(()=>{
-          if(waiting || tx.over) return
-          tx.over=true
-          if(failed) { tx.error=failed;tx.onabort?.() } else { tables[name]=draft;tx.oncomplete?.() }
-        })
-        const job=work=>{
-          const r={}
-          waiting++
-          queueMicrotask(()=>{
-            try { r.result=work();r.onsuccess?.() } catch(error) { failed=r.error=error;r.onerror?.() }
-            waiting--
-            settle()
-          })
-          return r
-        }
-        const write=(text,id)=>{ if(rule.full) throw new DOMException('full','QuotaExceededError');draft.set(id,text);return id }
-        tx.objectStore=()=>({
-          get:id=>job(()=>draft.get(id)),getKey:id=>job(()=>draft.has(id) ? id : undefined),
-          getAll:()=>job(()=>[...draft.values()]),getAllKeys:()=>job(()=>[...draft.keys()]),
-          put:(text,id)=>job(()=>write(text,id)),delete:id=>job(()=>{ draft.delete(id) }),
-          add:(text,id)=>job(()=>{ if(draft.has(id)) throw new DOMException('taken','ConstraintError');return write(text,id) })
-        })
-        return tx
-      }}
-      request.onsuccess()
-    })
-    return request
-  }}
-  return factory
-}
 function fakeLocal(limit=Infinity) {
   const values={}
   return Object.defineProperties(values,Object.fromEntries(Object.entries({

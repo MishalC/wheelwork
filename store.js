@@ -7,14 +7,17 @@ const result=request=>new Promise((resolve,reject)=>{
   request.onerror=()=>reject(request.error)
 })
 
+const tables=['pots','wheel','cloud']
+
 function database(factory) {
   let opening
   function open() {
     opening ??= new Promise((resolve,reject)=>{
-      const request=factory.open('bhoomi',1)
+      const request=factory.open('bhoomi',2)
       request.onupgradeneeded=()=>{
-        request.result.createObjectStore('pots')
-        request.result.createObjectStore('wheel')
+        const db=request.result
+        // `cloud` notes which account holds each pot, and removals still to send.
+        for(const name of tables) if(!db.objectStoreNames.contains(name)) db.createObjectStore(name)
       }
       request.onerror=()=>reject(request.error)
       request.onsuccess=()=>{
@@ -26,15 +29,15 @@ function database(factory) {
     }).catch(error=>{ opening=null;throw error })
     return opening
   }
-  async function attempt(table,mode,work) {
+  async function attempt(names,mode,work) {
     const db=await open()
-    const tx=db.transaction(table,mode,{durability:'strict'})
+    const tx=db.transaction(names,mode,{durability:'strict'})
     const finished=new Promise((resolve,reject)=>{
       tx.oncomplete=resolve
       tx.onabort=tx.onerror=()=>reject(tx.error ?? Error('Storage stopped'))
     })
     finished.catch(()=>{})
-    const value=await work(tx.objectStore(table))
+    const value=await work(...[names].flat().map(name=>tx.objectStore(name)))
     // A pot counts as saved only once the whole transaction is on disk.
     await finished
     return value
@@ -71,20 +74,29 @@ export function potStore(factory=globalThis.indexedDB,local=globalThis.localStor
     }
   }
 
-  async function all() {
+  // With an account, leave out pots that belong to someone else's.
+  async function all(account) {
     const found=new Map()
     let failed
     if(run) {
       await move()
       try {
-        const [ids,texts]=await run('pots','readonly',pots=>Promise.all([result(pots.getAllKeys()),result(pots.getAll())]))
-        ids.forEach((id,i)=>found.set(id,texts[i]))
+        const [ids,texts,owners]=await run(['pots','cloud'],'readonly',(pots,cloud)=>
+          Promise.all([result(pots.getAllKeys()),result(pots.getAll()),notes(cloud)]))
+        ids.forEach((id,i)=>{
+          const owner=owners.get(id)?.owner
+          if(!account || !owner || owner===account) found.set(id,texts[i])
+        })
       } catch(error) { failed=error }
     }
     try { for(const id of older()) if(!found.has(id)) found.set(id,local.getItem(id)) }
     catch(error) { if(!run) throw error }
     if(failed && !found.size) throw failed
     return [...found].sort(([a],[b])=>a<b ? 1 : -1)
+  }
+  const notes=async cloud=>{
+    const [ids,values]=await Promise.all([result(cloud.getAllKeys()),result(cloud.getAll())])
+    return new Map(ids.map((id,i)=>[id,values[i]]))
   }
 
   // Every item in one call is saved, or none of them is.
@@ -102,13 +114,48 @@ export function potStore(factory=globalThis.indexedDB,local=globalThis.localStor
     return rows.map(([id])=>id)
   }
 
-  async function remove(id) {
-    if(run) await run('pots','readwrite',pots=>result(pots.delete(id)))
+  // Signed in, a removal also goes to the account, now or once back online.
+  // Signed out, it only clears this device.
+  async function remove(id,account) {
+    if(run) await run(['pots','cloud'],'readwrite',async(pots,cloud)=>{
+      const owner=(await result(cloud.get(id)))?.owner
+      await result(pots.delete(id))
+      if(account && (!owner || owner===account)) await result(cloud.put({owner:account,gone:true},id))
+      else await result(cloud.delete(id))
+    })
     try { local.removeItem(id) } catch {}
   }
 
+  const change=work=>run(['pots','cloud'],'readwrite',work)
+  // What syncing needs. Each step checks again inside its own transaction,
+  // because the player can remove a pot while a copy is on its way.
+  const sync=run && {
+    async state() {
+      await move()
+      return run(['pots','cloud'],'readonly',async(pots,cloud)=>{
+        const [ids,known]=await Promise.all([result(pots.getAllKeys()),notes(cloud)])
+        return {ids,known}
+      })
+    },
+    text:id=>run('pots','readonly',pots=>result(pots.get(id))),
+    claim:(id,owner)=>change(async(pots,cloud)=>{
+      if(await result(pots.getKey(id))!==undefined) await result(cloud.put({owner},id))
+    }),
+    receive:(id,text,owner)=>change(async(pots,cloud)=>{
+      if((await result(cloud.get(id)))?.gone || await result(pots.getKey(id))!==undefined) return false
+      await result(pots.add(text,id))
+      await result(cloud.put({owner},id))
+      return true
+    }),
+    drop:id=>change(async(pots,cloud)=>{ await result(pots.delete(id));await result(cloud.delete(id)) }),
+    settled:id=>change(async(pots,cloud)=>{ if((await result(cloud.get(id)))?.gone) await result(cloud.delete(id)) }),
+    release:owner=>change(async(pots,cloud)=>{
+      for(const [id,note] of await notes(cloud)) if(note.owner===owner) await result(cloud.delete(id))
+    })
+  }
+
   return {
-    all,add,remove,
+    all,add,remove,sync,
     wheel:async()=>run ? run('wheel','readonly',t=>result(t.get('current'))) : undefined,
     keepWheel:async text=>{ if(run) await run('wheel','readwrite',t=>result(t.put(text,'current'))) }
   }

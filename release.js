@@ -36,10 +36,14 @@ if (page === html) stop('The built page has no <head>.')
 // Cloudflare serves only what is in site/.
 const files = {
   'index.html': page,
-  'version.json': JSON.stringify({ version, source }) + '\n'
+  'version.json': JSON.stringify({ version, source }) + '\n',
+  'privacy.html': await readFile('privacy.html', 'utf8')
 }
 const config = {
   name:worker,
+  // Files in site/ are served directly. The code only checks in with the database.
+  main:'ping.js',
+  triggers:{ crons:['17 */6 * * *'] },
   compatibility_date:'2026-12-17',
   workers_dev:true,
   preview_urls:false,
@@ -51,6 +55,7 @@ const blob = (name, content) => '100644 blob ' + git(['hash-object', '-w', '--st
 const writeTree = entries => git(['mktree'], entries.join('\n') + '\n')
 const tree = writeTree([
   '040000 tree ' + writeTree(Object.entries(files).map(([name, content]) => blob(name, content))) + '\tsite',
+  blob('ping.js', await readFile('ping.js', 'utf8')),
   blob('wrangler.json', JSON.stringify(config, null, 2) + '\n')
 ])
 let parent = ''

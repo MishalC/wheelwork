@@ -3,19 +3,31 @@
 export function recordInk(c,side,from,to,travel,pattern,pressure,color) {
   const tau=Math.PI*2
   const x=((from.angle/tau)%1+1)%1
-  const ink=c.ink ?? [], last=ink.at(-1)
-  // A turning wheel adds a segment every frame. Lengthen the last one while the
-  // brush keeps going the same way. Wash stays separate because it is see-through.
-  if(last && pattern!=='Wash' && last[0]===side && last[5]===pattern && last[7]===color &&
-    Math.abs(last[6]-pressure)<.03 && Math.abs(last[4]-from.band)<.02 && Math.abs(last[2]-to.band)<.15) {
-    const turns=Math.round(last[3]-x), end=x+turns+travel/tau
-    if(Math.abs(last[3]-x-turns)<.001 && travel*(last[3]-last[1])>=0 && end>-.5 && end<1.5) {
-      c.ink=ink.slice()
-      c.ink[ink.length-1]=[side,last[1],last[2],end,to.band,pattern,last[6],color]
-      return
-    }
+  c.ink=addInk(c.ink ?? [],[side,x,from.band,x+travel/tau,to.band,pattern,pressure,color])
+}
+
+// A turning wheel adds a segment every frame. Lengthen the last one while the
+// brush keeps going the same way. Wash stays separate because it is see-through.
+function longerInk(last,[side,x,y,u,v,tip,pressure,color]) {
+  if(!last || tip==='Wash' || last[0]!==side || last[5]!==tip || last[7]!==color ||
+    Math.abs(last[6]-pressure)>=.03 || Math.abs(last[4]-y)>=.02 || Math.abs(last[2]-v)>=.15) return
+  const turns=Math.round(last[3]-x), end=u+turns
+  if(Math.abs(last[3]-x-turns)<.001 && (u-x)*(last[3]-last[1])>=0 && end>-.5 && end<1.5)
+    return [side,last[1],last[2],end,v,tip,last[6],color]
+}
+function addInk(ink,segment) {
+  const grown=longerInk(ink.at(-1),segment)
+  return grown ? [...ink.slice(0,-1),grown] : [...ink,segment]
+}
+// Pots painted before strokes were joined can hold tens of thousands of pieces.
+export function joinInk(ink) {
+  const out=[]
+  for(const segment of ink) {
+    const grown=longerInk(out.at(-1),segment)
+    if(grown) out[out.length-1]=grown
+    else out.push(segment)
   }
-  c.ink=ink.concat([[side,x,from.band,x+travel/tau,to.band,pattern,pressure,color]])
+  return out
 }
 
 export function remapInk(piece,low,high,start,end) {

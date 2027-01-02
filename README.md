@@ -16,7 +16,7 @@ Open [Bhoomi with touch controls](https://bhumi.playmala.workers.dev/?touch=1). 
 4. Tap Cut & save. Lock the wire in the green zone and drag down to pull it through. Choose Flip & trim, hold the pot to center again, then trace the foot. You can also position the loop with the sliders and hold the carve button.
 5. Save to the shelf in this browser. Choose Glaze & fire, a glaze and Dip pot. Drag the piece down into the bath and back up. Load the kiln and follow the highlighted action. Hold Heat or Vent and slide up for more power or down for less. Release to let it cool.
 
-Saved pieces stay in this browser on this device. They do not sync between a laptop and an iPad. To move them, use **Back up all** on the shelf and **Load file** on the other device.
+Saved pieces stay in this browser on this device. Sign in with Google from the start screen or the shelf to also save them to an account and open them on your other devices. Signing in is optional, and the game works offline either way. Without an account, move pots with **Back up all** on the shelf and **Load file** on the other device.
 
 ## Run on Windows 11 or macOS
 

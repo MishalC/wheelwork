@@ -13,6 +13,7 @@
   "author": "",
   "type": "module",
   "dependencies": {
+    "@supabase/auth-js": "^2.121.0",
     "three": "^0.180.0",
     "vite": "^7.3.8"
   }

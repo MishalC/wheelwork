@@ -195,7 +195,17 @@
       </div>
       <p class="studioHelp">D-pad to choose · × to enter</p>
     <div class="screenSetting"><button type="button" data-fullscreen>Enter fullscreen</button><span role="status"></span></div>
+      <button type="button" id="accountHome" hidden></button>
     </div>
+  </dialog>
+  <dialog id="account" aria-labelledby="accountTitle">
+    <form method="dialog"><button>Close</button></form>
+    <h2 id="accountTitle"></h2>
+    <p id="accountText"></p>
+    <button type="button" id="signIn" class="primary">Continue with Google</button>
+    <div id="signedIn" class="actions"><button type="button" id="signOut">Sign out</button><button type="button" id="deleteAccount">Delete my account</button></div>
+    <p id="accountStatus" role="status"></p>
+    <p><a href="./privacy.html" target="_blank" rel="noopener">What we keep and why</a></p>
   </dialog>
   <dialog id="coilBench" aria-labelledby="coilTitle">
     <div class="coilTop"><button id="coilBack">○ Studio</button><small>Coil building</small><span id="coilCount"></span></div>
@@ -375,6 +385,7 @@
       <form method="dialog"><button>← Wheel</button></form>
       <h2 id="collectionTitle">My shelves</h2>
       <small id="collectionSize"></small>
+      <button id="accountShelf" hidden></button>
       <button class="primary" id="newLump">New lump <span id="lumpKey"></span></button>
     </div>
     <div class="displayCase">
